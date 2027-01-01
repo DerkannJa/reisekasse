@@ -1,6 +1,7 @@
 import * as K from './kern.js';
 import {START_KURSE,LAND_WAEHRUNG} from './daten.js';
 import {SPRACHEN,spracheFuer} from './karte.js';
+import {erfasse,zusammenfuehren,lebend,KAUF_FELDER,NAME_FELDER} from './abgleich.js';
 
 /* ---------- Helfer und Speicher ---------- */
 const $=s=>document.querySelector(s);
@@ -29,10 +30,19 @@ let opt={eigene:'EUR',heimat:'DE',luecke:14,von:'JPY',nach:'EUR',zuletztLand:nul
 let kaeufe=lies('kaeufe',[]), namen=lies('namen',{}), merk=lies('merkliste',{});
 let kurse=lies('kurse',null); if(!kurse?.kurse||kurse.datum<START_KURSE.datum) kurse={...START_KURSE,geholt:0};
 let eingabe=lies('eingabe',''), art=null, notiz=null;
+let abgleich=lies('abgleich',{kaeufe:{},namen:{}}), syncLaeuft=false;
 const optSichern=()=>schreib('einstellungen',opt);
 function kaeufeSichern(){
   K.gruppieren(kaeufe,opt);
   if(!schreib('kaeufe',kaeufe)) melde('Speicher voll. Sichere deine Daten in den Einstellungen.');
+  abgleichSichern();
+}
+// Merkt sich, was sich geändert hat, damit der Abgleich später nur Neues schickt und Löschungen mitnimmt
+function abgleichSichern(){
+  const jetzt=Date.now();
+  erfasse(abgleich.kaeufe,kaeufe,jetzt,KAUF_FELDER);
+  erfasse(abgleich.namen,Object.entries(namen).map(([id,v])=>({id,v})),jetzt,NAME_FELDER);
+  schreib('abgleich',abgleich);
 }
 function melde(text,knopf,fn){
   const m=$('#meldung'); clearTimeout(melde.t);
@@ -164,7 +174,7 @@ function bauReise(id){
   const tage={};for(const k of g.kaeufe)(tage[k.tag]??=[]).push(k);
   const offen=g.kaeufe.filter(k=>k.kursOffen).length;
   $('#reise').replaceChildren(h('div',{linie:farbeVon(g)},
-    h('header',{class:'kopf'},h('a',{class:'rund',href:'#reisen','aria-label':'Zurück zu den Reisen'},svg('M15 5l-7 7 7 7')),h('input',{class:'titel','aria-label':'Name der Reise',value:nameVon(g),maxlength:60,onchange:e=>{const n=e.target.value.trim();if(n&&n!==K.reiseName(g))namen[g.id]=n;else delete namen[g.id];schreib('namen',namen);e.target.value=nameVon(g)}})),
+    h('header',{class:'kopf'},h('a',{class:'rund',href:'#reisen','aria-label':'Zurück zu den Reisen'},svg('M15 5l-7 7 7 7')),h('input',{class:'titel','aria-label':'Name der Reise',value:nameVon(g),maxlength:60,onchange:e=>{const n=e.target.value.trim();if(n&&n!==K.reiseName(g))namen[g.id]=n;else delete namen[g.id];schreib('namen',namen);abgleichSichern();e.target.value=nameVon(g)}})),
     h('p',{class:'summe'},K.geld(g.summeEigen,opt.eigene)),
     h('p',{class:'leise'},(g.waehrung!==opt.eigene?K.geld(g.summe,g.waehrung)+', ':'')+(g.daheim||g.tage===1?'':'im Schnitt '+K.geld(g.summeEigen/g.tage,opt.eigene)+' pro Tag, ')+zeitraum(g)),
     offen>0&&h('p',{class:'klein leise'},`${anzahl(offen)} noch mit vorläufigem Kurs. Der Kurs vom Kauftag wird online automatisch nachgetragen.`),
@@ -194,6 +204,32 @@ async function teile(name,typ,text){
   const u=URL.createObjectURL(f);h('a',{href:u,download:f.name}).click();setTimeout(()=>URL.revokeObjectURL(u),5000);return true;
 }
 
+/* ---------- Gemeinsam abgleichen ---------- */
+// Adresse und Zugangscode liegen nur auf diesem Gerät (nicht in der Sicherung, nicht im Code)
+async function abgleichen(manuell){
+  const c=lies('sync',null);
+  if(!c?.url||!c?.code){if(manuell)melde('Bitte Adresse und Zugangscode eintragen');return}
+  if(syncLaeuft) return;
+  syncLaeuft=true; abgleichSichern();
+  try{
+    const r=await fetch(c.url.replace(/\/+$/,'')+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.code},body:JSON.stringify({kaeufe:abgleich.kaeufe,namen:abgleich.namen}),signal:AbortSignal.timeout(20000)});
+    if(r.status===401) throw new Error('Zugangscode stimmt nicht');
+    if(r.status===429) throw new Error('Zu viele Versuche, bitte später erneut');
+    if(!r.ok) throw new Error('Server antwortet mit '+r.status);
+    const j=await r.json();
+    abgleich={kaeufe:j.kaeufe,namen:j.namen};
+    kaeufe=lebend(j.kaeufe);
+    namen=Object.fromEntries(lebend(j.namen).map(x=>[x.id,x.v]));
+    K.gruppieren(kaeufe,opt);
+    schreib('kaeufe',kaeufe); schreib('namen',namen); schreib('abgleich',abgleich);
+    schreib('sync',{...c,zuletzt:Date.now()});
+    if(!$('#blatt').open) zeige();
+    if(manuell) melde('Abgleich erledigt');
+  }catch(e){
+    if(manuell) melde('Abgleich fehlgeschlagen: '+(e.name==='TimeoutError'?'Server antwortet nicht':e instanceof TypeError?'keine Verbindung zum Server':e.message));
+  }finally{syncLaeuft=false}
+}
+
 /* ---------- Einstellungen ---------- */
 function einstellungen(){
   const laender=Object.keys(LAND_WAEHRUNG).map(c=>[c,K.landName(c)]).sort((a,b)=>a[1].localeCompare(b[1],'de'));
@@ -206,8 +242,18 @@ function einstellungen(){
     for(const k of neu) if(k.eigenCode!==opt.eigene){k.eigen=K.umrechnen(k.eigen,k.eigenCode,opt.eigene,kurse.kurse);k.eigenCode=opt.eigene}
     kaeufe.push(...neu);namen={...j.namen,...namen};merk={...j.merkliste,...merk};schreib('namen',namen);schreib('merkliste',merk);kaeufeSichern();zu();melde(`${anzahl(neu.length)} wiederhergestellt`);zeige();
   }catch{melde('Das ist keine Sicherung der Reisekasse.')}}});
+  const sc=lies('sync',{})||{};
+  const syncUrl=h('input',{class:'feld',type:'url',placeholder:'https://…',value:sc.url||'',autocomplete:'off',autocapitalize:'off',spellcheck:false,'aria-label':'Server-Adresse'});
+  const syncCode=h('input',{class:'feld',type:'password',value:sc.code||'',autocomplete:'off',autocapitalize:'off',spellcheck:false,'aria-label':'Zugangscode'});
+  const standText=()=>{const z=lies('sync',{})?.zuletzt;return z?'Zuletzt abgeglichen: '+new Date(z).toLocaleString('de-DE',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'Noch nicht abgeglichen.'};
+  const st=h('p',{class:'leise klein'},standText());
+  const speichereSync=()=>{const u=syncUrl.value.trim(),cd=syncCode.value;if(!u&&!cd) return schreib('sync',null);schreib('sync',{...(lies('sync',{})||{}),url:u,code:cd})};
   oeffne('Einstellungen',h('label',{},'Eigene Währung',e),h('label',{},'Heimatland',l),h('label',{},'Neue Reise beginnt',p),
-    h('h2',{},'Deine Daten'),h('p',{class:'leise klein'},'Käufe liegen nur auf diesem Gerät. Eine Sicherung schützt dich, wenn das Handy verloren geht.'),
+    h('h2',{},'Gemeinsam mit Lisa'),h('p',{class:'leise klein'},'Ihr beide tragt dieselbe Adresse und denselben Zugangscode ein. Käufe und Reisenamen gleichen sich dann ab. Die Merkliste bleibt auf jedem Gerät.'),
+    h('label',{},'Server-Adresse',syncUrl),h('label',{},'Zugangscode',syncCode),
+    h('div',{class:'zwei'},h('button',{class:'knopf',onclick:async()=>{speichereSync();await abgleichen(true);st.textContent=standText()}},'Jetzt abgleichen'),h('button',{class:'knopf gefahr',onclick:()=>{schreib('sync',null);syncUrl.value='';syncCode.value='';st.textContent='Abgleich ist ausgeschaltet.';melde('Abgleich ausgeschaltet')}},'Abgleich trennen')),
+    st,
+    h('h2',{},'Deine Daten'),h('p',{class:'leise klein'},'Ohne Abgleich liegen Käufe nur auf diesem Gerät. Eine Sicherung schützt dich, wenn das Handy verloren geht.'),
     h('div',{class:'zwei'},h('button',{class:'knopf',onclick:()=>teile(`Reisekasse-${K.tagKey(Date.now())}.json`,'application/json',JSON.stringify({app:'reisekasse',kaeufe,namen,merkliste:merk}))},'Sichern'),h('button',{class:'knopf',onclick:()=>datei.click()},'Wiederherstellen')),datei,
     h('button',{class:'knopf',onclick:()=>{const g=Object.fromEntries(K.gruppieren(kaeufe,opt).map(x=>[x.id,nameVon(x)]));teile('Reisekasse.csv','text/csv',K.csv([...kaeufe].sort((a,b)=>a.tag.localeCompare(b.tag)),i=>g[i]))}},'Alle Käufe als Tabelle'),
     h('p',{class:'leise klein'},'Kurse: Mittelkurse von currency-api, ersatzweise ExchangeRate-API. Deine Bank rechnet meist etwas schlechter. Restaurants: © OpenStreetMap-Mitwirkende.'));
@@ -339,10 +385,10 @@ addEventListener('online',aktualisiereKurse);
 let neuLaden=false;
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(neuLaden)location.reload();return}
-  landPruefen();if(seite==='umrechnen')zeigeWerte();aktualisiereKurse();navigator.serviceWorker?.getRegistration().then(r=>r?.update()).catch(()=>{});
+  landPruefen();if(seite==='umrechnen')zeigeWerte();aktualisiereKurse();abgleichen(false);navigator.serviceWorker?.getRegistration().then(r=>r?.update()).catch(()=>{});
 });
 
-landPruefen(); bauUmrechnen(); zeige(); aktualisiereKurse();
+landPruefen(); bauUmrechnen(); zeige(); aktualisiereKurse(); abgleichen(false);
 if('serviceWorker' in navigator){
   const hatte=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(()=>{});

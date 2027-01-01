@@ -8,10 +8,11 @@ Web-App (PWA) ohne Server und ohne Build: Währungen umrechnen, Käufe speichern
 - **Land** kommt aus der Zeitzone des Handys, ohne Standortfreigabe.
 - **Kurse:** currency-api (täglich), ersatzweise ExchangeRate-API. Offline erfasste oder umdatierte Käufe bekommen den Kurs ihres Kauftags nachgetragen.
 - **Restaurants:** OpenStreetMap über drei Overpass-Server, letzte 8 Orte offline gespeichert.
-- Daten liegen nur auf dem Gerät (localStorage), Sicherung über die Einstellungen.
+- Daten liegen auf dem Gerät (localStorage). Mit eigenem Server (unten) gleichen sich Käufe und Reisenamen zwischen zwei Geräten ab. Die Merkliste bleibt geräteeigen. Sicherung über die Einstellungen.
+- **Abgleich:** `js/abgleich.js` (Zusammenführen je Eintrag, jüngerer Stand gewinnt, Löschungen als Grabstein). `sync/server.mjs` ist der Server, er läuft als Container auf dem NAS (`docker-compose.yml` dort, Zugangscode nur in dieser Datei). In den Einstellungen tragen beide Geräte Adresse und Zugangscode ein.
 
 ## Ändern und veröffentlichen
     node tools/version.mjs        # Pflicht, sonst aktualisieren sich installierte Apps nicht
-    node --test tests/kern.test.mjs
+    node --test tests/kern.test.mjs tests/abgleich.test.mjs
     NODE_PATH=$(npm root -g) node tests/oberflaeche.mjs
 Veröffentlichen heißt: diesen Ordner per HTTPS ausliefern (z. B. GitHub Pages).
