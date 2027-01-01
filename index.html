@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reisekasse</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://cdn.jsdelivr.net https://latest.currency-api.pages.dev https://open.er-api.com https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems https://nominatim.openstreetmap.org; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="description" content="Währungen umrechnen, Reiseausgaben festhalten, vegan essen finden">
+<meta name="theme-color" content="#E6ECEF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1B2D" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<main id="umrechnen" class="seite" aria-label="Umrechnen"></main>
+<main id="reisen" class="seite" aria-label="Reisen" hidden></main>
+<main id="reise" class="seite" aria-label="Reise" hidden></main>
+<main id="essen" class="seite" aria-label="Vegan essen" hidden></main>
+<nav aria-label="Bereiche">
+<a href="#umrechnen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>Umrechnen</a>
+<a href="#reisen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16"/><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M12 6h8M12 18h8M12 12h5"/></svg>Reisen</a>
+<a href="#essen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C4 9 10 4 20 4c0 10-5 16-14 14M5 20c2-6 5-9 9-11"/></svg>Vegan essen</a>
+</nav>
+<div id="meldung" role="status" aria-live="polite"></div>
+<dialog id="blatt"></dialog>
+<script src="vendor/leaflet.js" defer></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

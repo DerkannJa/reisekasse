@@ -1,0 +1,106 @@
+@font-face{font-family:Overpass;src:url(fonts/overpass-latin-ext-wght-normal.woff2) format("woff2");font-weight:100 900;ascent-override:100%;descent-override:26%;line-gap-override:0%;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0;font-display:swap}
+@font-face{font-family:Overpass;src:url(fonts/overpass-latin-wght-normal.woff2) format("woff2");font-weight:100 900;ascent-override:100%;descent-override:26%;line-gap-override:0%;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2212;font-display:swap}
+:root{color-scheme:light dark;--grund:#E6ECEF;--tafel:#fff;--tinte:#13233A;--leise:#4C5C74;--rand:#C4CFD8;--gelb:#FFC823;--blatt:#0A7A4B;--rot:#B3261E;--linie:#0B6FB8;--unten:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--grund:#0F1B2D;--tafel:#1B2C45;--tinte:#EEF3F7;--leise:#AAB8CA;--rand:#38495F;--blatt:#5FD39B;--rot:#FF9C92}}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{display:flex;flex-direction:column;height:100dvh;background:var(--grund);color:var(--tinte);font:400 1rem/1.45 Overpass,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--linie);outline-offset:2px}
+.seite{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;width:100%;max-width:40rem;margin:0 auto;padding:calc(1rem + env(safe-area-inset-top,0px)) 1rem 1.25rem}
+nav{display:flex;justify-content:center;background:var(--tafel);border-top:1px solid var(--rand);padding-bottom:var(--unten)}
+nav a{flex:1;max-width:13rem;display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.55rem 0 .4rem;color:var(--leise);text-decoration:none;font-size:.85rem}
+nav a[aria-current]{color:var(--tinte);font-weight:700;box-shadow:inset 0 4px var(--gelb)}
+nav svg,.zeichen{width:1.6rem;height:1.6rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+::placeholder{color:var(--leise);opacity:1}
+h1{font-size:1.75rem;font-weight:800;line-height:1.15;letter-spacing:-.01em}
+h2{font-size:1.1rem;font-weight:700}
+.kopf{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:1rem}
+.leise{color:var(--leise)} .klein{font-size:.9rem}
+.rund{color:inherit;width:3rem;height:3rem;flex:none;border-radius:50%;display:grid;place-items:center}
+.knopf{min-height:3rem;padding:.55rem 1.1rem;border-radius:.6rem;background:var(--tafel);border:1px solid var(--rand);font-weight:600;text-align:center;text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center}
+.haupt{background:var(--gelb);border-color:var(--gelb);color:#13233A;font-weight:800}
+.haupt:disabled{background:var(--rand);border-color:var(--rand);color:var(--leise);cursor:default}
+.gefahr{color:var(--rot)}
+
+/* Umrechnen: Stationsschild mit Linienband */
+#umrechnen{display:flex;flex-direction:column;gap:.75rem}
+.schild{background:var(--tafel);border-radius:.9rem;overflow:hidden;flex:none}
+.halt{display:flex;align-items:center;gap:.75rem;padding:.9rem 1rem}
+.halt button{text-align:left;padding:.35rem .5rem;margin:-.35rem -.5rem;border-radius:.5rem;flex:none;max-width:46%}
+.halt b{display:block;font-size:1.5rem;font-weight:800;line-height:1.1}
+.halt b::after{content:"";display:inline-block;width:.5rem;height:.5rem;margin-left:.45rem;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:translateY(-.25rem) rotate(45deg)}
+.halt small{display:block;color:var(--leise);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.halt output{flex:1;min-width:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;overflow-wrap:anywhere}
+.band{background:var(--linie);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 .5rem 0 1rem;min-height:3rem;font-weight:600;font-size:.95rem}
+.band small{display:block;font-weight:400;font-size:.8rem}
+.band button{width:3rem;height:3rem;display:grid;place-items:center}
+.band :focus-visible{outline-color:#fff;outline-offset:-4px}
+.chips{display:flex;gap:.5rem;overflow-x:auto;scrollbar-width:none;margin:0 -1rem;padding:3px 1rem;flex:none}
+.chips button{flex:none;min-height:2.75rem;padding:.3rem 1rem;border-radius:2rem;border:1px solid var(--rand);background:var(--tafel);font-size:.95rem}
+.chips [aria-pressed=true]{background:var(--tinte);color:var(--grund);border-color:var(--tinte);font-weight:700}
+.tasten{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,minmax(2.9rem,1fr));gap:.45rem;min-height:12.6rem;max-height:20rem}
+.tasten button{background:var(--tafel);border-radius:.6rem;font-size:1.5rem;font-weight:600;display:grid;place-items:center}
+.tasten button:active{background:var(--rand)}
+.tasten .breit{grid-column:span 2}
+.sichern{flex:none;min-height:3.6rem;font-size:1.15rem;width:100%}
+
+/* Reisen: jede Reise ist eine Linie, jeder Tag ein Halt */
+.reisen{list-style:none;padding:0;display:grid;gap:.7rem}
+.reisen a{display:grid;grid-template-columns:1fr auto;gap:.1rem 1rem;background:var(--tafel);color:inherit;text-decoration:none;border-radius:.7rem;padding:.9rem 1rem .9rem 3rem;position:relative;overflow:hidden}
+.reisen a::before{content:"";position:absolute;left:1.15rem;top:0;bottom:0;width:.5rem;background:var(--linie)}
+.reisen a::after{content:"";position:absolute;left:.85rem;top:1.05rem;width:1.1rem;height:1.1rem;border-radius:50%;background:var(--tafel);border:.25rem solid var(--linie)}
+.reisen b{font-size:1.15rem;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.betrag{font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.summe{font-size:2.2rem;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.titel{width:100%;background:none;border:0;border-bottom:2px solid var(--rand);border-radius:0;font-size:1.6rem;font-weight:800;padding:.2rem 0}
+.arten{list-style:none;padding:0;margin:1.1rem 0;display:grid;gap:.55rem}
+.arten li{display:grid;grid-template-columns:1fr auto;gap:.1rem 1rem}
+.arten i{grid-column:1/-1;height:.45rem;border-radius:1rem;background:linear-gradient(var(--linie),var(--linie)) 0/var(--teil) 100% no-repeat,var(--rand)}
+.linie{list-style:none;padding:0;position:relative;margin-top:1.5rem}
+.linie::before{content:"";position:absolute;left:.4rem;top:.6rem;bottom:0;width:.5rem;border-radius:1rem;background:var(--linie)}
+.linie>li{padding:0 0 1.1rem 2.2rem;position:relative}
+.linie>li::before{content:"";position:absolute;left:0;top:.05rem;width:1.3rem;height:1.3rem;border-radius:50%;background:var(--grund);border:.28rem solid var(--linie)}
+.tag{display:flex;justify-content:space-between;gap:1rem;font-weight:700}
+.kauf{display:flex;justify-content:space-between;align-items:center;gap:1rem;width:100%;text-align:left;min-height:3.2rem;padding:.4rem 0;border-bottom:1px solid var(--rand)}
+.kauf span:first-child{min-width:0;overflow-wrap:anywhere}
+.kauf small{display:block;color:var(--leise);font-size:.88rem;font-weight:400}
+.leer{background:var(--tafel);border-radius:.9rem;padding:1.4rem;display:grid;gap:.8rem;justify-items:start}
+
+/* Essen */
+#karte{height:34dvh;min-height:11rem;border-radius:.9rem;margin:.75rem 0;background:var(--rand);z-index:0;font-family:inherit}
+.suche{display:flex;gap:.5rem}
+.suche input{flex:1;min-width:0}
+.feld,.suche input{min-height:3rem;border:1px solid var(--rand);border-radius:.6rem;background:var(--tafel);padding:.5rem .8rem;width:100%}
+.orte{list-style:none;padding:0}
+.ort{display:grid;grid-template-columns:1.1rem 1fr auto;gap:0 .7rem;width:100%;text-align:left;padding:.8rem 0;border-bottom:1px solid var(--rand)}
+.ort>span{min-width:0;overflow-wrap:anywhere}
+.ort small{display:block;color:var(--leise);font-size:.9rem}
+.punkt{width:1.1rem;height:1.1rem;margin-top:.15rem;border-radius:50%;border:.25rem solid var(--blatt);background:var(--tafel)}
+.punkt.rein{background:var(--blatt)} .punkt.fragen{border-style:dotted}
+.ort .offen{color:var(--blatt);font-weight:700}
+.leaflet-container a{color:#0B5A94}
+.pin{border-radius:50%;border:4px solid #0A7A4B;background:#fff;box-shadow:0 0 0 2px #fff}
+.pin.rein{background:#0A7A4B} .pin.fragen{border-style:dotted}
+.ich{border-radius:50%;background:#0B6FB8;border:3px solid #fff;box-shadow:0 0 0 2px #0B6FB8}
+.links{margin-top:.5rem;margin-bottom:.9rem}
+.links>*{flex:none}
+
+dialog{border:0;padding:0;color:inherit;background:var(--grund);width:100%;max-width:40rem;max-height:92dvh;margin:auto auto 0;border-radius:1.1rem 1.1rem 0 0;overflow-y:auto}
+dialog::backdrop{background:#0008}
+.inhalt{padding:1.1rem 1rem calc(1.2rem + var(--unten));display:grid;gap:.9rem}
+.inhalt .kopf{margin:0}
+.inhalt label{display:grid;gap:.25rem;font-weight:600}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}.zwei>*{min-width:0}
+.wahl{list-style:none;padding:0}
+.wahl button{display:grid;grid-template-columns:3.6rem 1fr;width:100%;text-align:left;padding:.7rem 0;border-bottom:1px solid var(--rand)}
+.wahl b{font-weight:800}.wahl small{display:block;color:var(--leise);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wahl span{min-width:0}
+dialog.voll{height:100dvh;max-height:none;border-radius:0;background:#fff;color:#13233A;--tafel:#fff;--tinte:#13233A;--leise:#4C5C74;--rand:#C4CFD8}
+.vorzeigen{font-size:clamp(1.45rem,6.2vw,2.1rem);line-height:1.5;font-weight:600}
+.frage{background:#FFC823;border-radius:.7rem;padding:.9rem 1rem}
+#meldung{position:fixed;left:50%;bottom:calc(5rem + var(--unten));transform:translateX(-50%);width:min(38rem,calc(100% - 1.5rem));z-index:20;pointer-events:none}
+#meldung>div{pointer-events:auto;background:var(--tinte);color:var(--grund);border-radius:.7rem;padding:.5rem .6rem .5rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:3.2rem}
+#meldung button{font-weight:800;min-height:2.75rem;padding:0 .7rem;text-decoration:underline;text-underline-offset:3px}
+@media(max-height:690px){#umrechnen{gap:.5rem;padding-top:.6rem;padding-bottom:.6rem}.halt{padding:.55rem 1rem}.sichern{min-height:3rem}}
