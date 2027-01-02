@@ -4,7 +4,7 @@ Web-App (PWA) ohne Server und ohne Build: Währungen umrechnen, Käufe speichern
 
 - `js/kern.js`: Logik (Umrechnung, Reisen bilden, vegane Einstufung). `js/app.js`: Oberfläche. `js/karte.js`: Vegan-Karte in 20 Sprachen.
 - `js/daten.js`: erzeugt mit `tools/daten.mjs` (154 Währungen, Zeitzone zu Land, Startkurse für den ersten Offline-Start).
-- **Gestaltung:** `js/muster.js` berechnet je Währung eine Guilloche (Linienrosette wie auf Geldscheinen) und zwei Druckfarben, `stil.css` leitet daraus alle Farben ab. Reisen: je mehr Käufe, desto dichter die Rosette. Dunkel = Schein unter UV-Licht. Beträge füllen über die variable Breite der Schrift Anybody ihre Zeile.
+- **Gestaltung:** `js/muster.js` berechnet je Währung eine Guilloche (Linienrosette wie auf Geldscheinen) und zwei Druckfarben, `stil.css` leitet daraus alle Farben ab. Reisen: je mehr Käufe, desto dichter die Rosette. Dunkel = Schein unter UV-Licht. `js/noten.js` wählt zum Betrag den passenden Schein (Farbe und Motiv je Nennwert, 34 Währungen; die übrigen bekommen ein Motiv nach Region ohne Nennwert), `js/stich.js` zeichnet die Motive als Kupferstich, `js/stecher.js` lässt das im Hintergrund laufen. Die Motive sind freie Zeichnungen mit Aufdruck SPECIMEN, keine Abbildungen echter Scheine. Beträge füllen über die variable Breite der Schrift Anybody ihre Zeile.
 - **Reisen:** gleiche Währung, höchstens 14 Tage Pause (einstellbar). Euro im Ausland je Land, daheim je Monat.
 - **Land** kommt aus der Zeitzone des Handys, ohne Standortfreigabe.
 - **Kurse:** currency-api (täglich), ersatzweise ExchangeRate-API. Offline erfasste oder umdatierte Käufe bekommen den Kurs ihres Kauftags nachgetragen.

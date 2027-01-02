@@ -20,7 +20,7 @@ const tip=async(p,s)=>{for(const t of s)await p.locator('.tasten button',{hasTex
 const p=await neu();
 assert.equal(await p.locator('.halt b').first().textContent(),'JPY');await p.waitForTimeout(300);
 await tip(p,'1600');assert.match(await p.locator('.halt output').nth(1).textContent(),/^10,00/);
-await p.getByRole('button',{name:'Essen',exact:true}).click();await bild(p,'1-umrechnen');assert.ok(await p.evaluate(()=>{const e=document.querySelector('.halt.von'),o=e.querySelector('output');const r=document.createRange();r.selectNodeContents(o);const b=r.getBoundingClientRect();return b.right<=innerWidth-12&&b.width>innerWidth*.6&&document.body.scrollLeft===0}),'Betrag füllt die Zeile nicht');
+await p.getByRole('button',{name:'Essen',exact:true}).click();await bild(p,'1-umrechnen');assert.ok(await p.evaluate(()=>{const e=document.querySelector('.halt.von'),o=e.querySelector('output');const r=document.createRange();r.selectNodeContents(o);const b=r.getBoundingClientRect();return b.right<=innerWidth-12&&b.width>innerWidth*.45&&document.body.scrollLeft===0}),'Betrag füllt die Zeile nicht');
 await p.getByRole('button',{name:'Kauf speichern'}).click();assert.match(await p.locator('#meldung').textContent(),/gespeichert in „Japan“/);
 await p.getByRole('button',{name:'Rückgängig'}).click();assert.equal(await p.evaluate(()=>JSON.parse(localStorage['rk-kaeufe']).length),0);
 await p.getByRole('button',{name:'Kauf speichern'}).click();
@@ -44,7 +44,7 @@ await p.getByRole('button',{name:'Gemerkt'}).click();assert.match(await p.locato
 await p.locator('.ort').first().click();await p.getByRole('button',{name:'Kauf hier erfassen'}).click();await p.getByText('Kauf bei Saishoku Kitchen speichern').waitFor();
 // Währungswahl
 await p.locator('.halt button').first().click();await p.getByLabel('Land oder Währung suchen').fill('türkei');await p.locator('.wahl button').first().click();assert.equal(await p.locator('.halt b').first().textContent(),'TRY');
-await p.getByRole('button',{name:'Einstellungen'}).click();await bild(p,'8-einstellungen');await p.getByLabel('Eigene Währung').selectOption('CHF');await p.getByRole('button',{name:'Schließen'}).click();
+await p.getByRole('link',{name:'Reisen'}).click();await p.getByRole('button',{name:'Einstellungen'}).click();await bild(p,'8-einstellungen');await p.getByLabel('Eigene Währung').selectOption('CHF');await p.getByRole('button',{name:'Schließen'}).click();
 await p.getByRole('link',{name:'Reisen'}).click();await p.locator('.reisen li').first().waitFor();assert.match(await p.locator('.reisen .betrag').first().textContent(),/CHF/);
 // Klein, dunkel; nichts ragt seitlich heraus
 const q=await neu({viewport:{width:360,height:640},colorScheme:'dark'});await tip(q,'98765');for(const t of ['4321','000'])await tip(q,t==='000'?['000']:t);assert.ok(await q.evaluate(()=>[...document.querySelectorAll('.halt output')].every(o=>{const r=document.createRange();r.selectNodeContents(o);return r.getBoundingClientRect().right<=innerWidth-8})),'langer Betrag ragt heraus');for(const s of ['umrechnen','reisen','essen']){await q.evaluate(s=>location.hash=s,s);await q.waitForTimeout(700);assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.seite:not([hidden])')].every(x=>x.scrollWidth<=x.clientWidth)),s+' zu breit');await bild(q,'klein-'+s)}

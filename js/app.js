@@ -1,7 +1,9 @@
 import * as K from './kern.js';
 import {START_KURSE,LAND_WAEHRUNG} from './daten.js';
 import {SPRACHEN,spracheFuer} from './karte.js';
-import {zeichne,fuelle,farben,vergissMasse,BLATT} from './muster.js';
+import {zeichne,fuelle,vergissMasse,BLATT} from './muster.js';
+import {stich} from './stich.js';
+import {noteFuer,aufschrift} from './noten.js';
 import {erfasse,zusammenfuehren,lebend,KAUF_FELDER,NAME_FELDER} from './abgleich.js';
 
 /* ---------- Helfer und Speicher ---------- */
@@ -11,7 +13,7 @@ function h(tag,attrs={},...kinder){
   for(const [k,v] of Object.entries(attrs)){
     if(v==null||v===false) continue;
     if(k.startsWith('on')) e.addEventListener(k.slice(2),v);
-    else if(k==='ton'){e.style.setProperty('--h1',v[0]);e.style.setProperty('--h2',v[1])}
+    else if(k==='ton'){e.style.setProperty('--h1',v[0]);e.style.setProperty('--h2',v[1]);e.style.setProperty('--c',v[2]??1)}
     else if(k==='value') e.value=v;
     else e.setAttribute(k,v===true?'':v);
   }
@@ -22,10 +24,19 @@ const lies=(k,d)=>{try{return JSON.parse(localStorage.getItem('rk-'+k))??d}catch
 const schreib=(k,v)=>{try{localStorage.setItem('rk-'+k,JSON.stringify(v));return true}catch{return false}};
 const extern=(text,href,cls='')=>h('a',{class:'knopf '+cls,href,target:'_blank',rel:'noopener'},text);
 const zone=()=>K.landAusZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
-// Euro-Reisen bekommen die Farben ihres Landes, sonst sähen alle gleich aus
-const tonVon=g=>g.waehrung===opt.eigene&&!g.daheim&&g.land?farben(g.waehrung+g.land):farben(g.waehrung);
-const rosetteVon=(g,fein)=>zeichne(g.waehrung+(g.daheim?'':g.land||''),{fein,blaetter:3+Math.min(g.kaeufe.length,24)});
-function faerbe(t){const r=document.documentElement.style;r.setProperty('--h1',t[0]);r.setProperty('--h2',t[1])}
+// Reisen zeigen den größten Schein, den man mit der Summe füllt
+const noteVon=g=>noteFuer(g.waehrung,g.summe);
+/* Ein Schein: Rosette als Untergrund, gestochenes Motiv, Nennwert und Aufschrift. Der Stich entsteht
+   im Hintergrund, damit Tippen und Blättern nicht stocken. */
+function bedrucke(platte,n,opt){
+  const s=h('div',{class:'stich'}), a=aufschrift(n.w), da=platte.dataset.w===n.w&&platte.firstElementChild;
+  platte.dataset.w=n.w;
+  platte.replaceChildren(da||zeichne(n.w,opt),s,h('span',{class:'nennwert'},n.wert?n.wert.toLocaleString('de-DE'):''),h('span',{class:'aufschrift',lang:a.lang},a.text));
+  platte.setAttribute('aria-hidden','true');
+  stich(n.motiv,n.arg).then(u=>{s.style.setProperty('--stich',u);requestAnimationFrame(()=>s.classList.add('da'))}).catch(()=>{});
+  return platte;
+}
+function faerbe(t){const r=document.documentElement.style;r.setProperty('--h1',t[0]);r.setProperty('--h2',t[1]);r.setProperty('--c',t[2]??1)}
 const ARTEN=['Essen','Transport','Unterkunft','Einkauf','Erlebnis','Sonstiges'];
 
 let opt={eigene:'EUR',heimat:'DE',luecke:14,von:'JPY',nach:'EUR',zuletztLand:null,...lies('einstellungen',{})};
@@ -99,6 +110,7 @@ function bewerte(k){
 
 /* ---------- Umrechnen ---------- */
 let w={};
+const zahnrad=()=>h('button',{class:'rund','aria-label':'Einstellungen',onclick:einstellungen},svg('M4 7h9m5 0h2M4 17h2m5 0h9M13 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M6 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0'));
 const ruhig=matchMedia('(prefers-reduced-motion: reduce)');
 let platz=0, dreh=0;
 function bauUmrechnen(){
@@ -109,11 +121,10 @@ function bauUmrechnen(){
   };
   w.kurs=h('p',{class:'kurs'});
   const t=[['1'],['2'],['3'],['weg','Letzte Ziffer löschen','neben',svg('M9 6h11v12H9l-6-6zM12 9.5l5 5m0-5-5 5')],['4'],['5'],['6'],['leer','Betrag leeren','neben','C'],['7'],['8'],['9'],['00','Zwei Nullen','neben'],[',','Komma'],['0','Null','breit'],['000','Drei Nullen','neben']].map(x=>taste(...x));
-  const zahnrad=h('button',{class:'rund','aria-label':'Einstellungen',onclick:einstellungen},svg('M4 7h9m5 0h2M4 17h2m5 0h9M13 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M6 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0'));
   const tausch=h('button',{class:'tausch','aria-label':'Währungen tauschen',onclick:()=>{[opt.von,opt.nach]=[opt.nach,opt.von];optSichern();dreh+=90;zeigeWerte()}},svg('M8 4v16m0 0-4-4m4 4 4-4M16 20V4m0 0-4 4m4-4 4 4'));
   w.arten=h('div',{class:'chips',role:'group','aria-label':'Kategorie, freiwillig'},ARTEN.map(a=>h('button',{'aria-pressed':'false',onclick:()=>{art=art===a?null:a;zeigeWerte()}},a)));
   w.sichern=h('button',{class:'knopf haupt sichern',onclick:kaufSpeichern},'Kauf speichern');
-  $('#umrechnen').append(h('h1',{class:'unsichtbar'},'Umrechnen'),h('div',{class:'scheine'},schein('von','Betrag',zahnrad),h('div',{class:'naht'},w.kurs,tausch),schein('nach','Umgerechnet')),w.arten,h('div',{class:'tasten'},t),w.sichern);
+  $('#umrechnen').append(h('h1',{class:'unsichtbar'},'Umrechnen'),h('div',{class:'scheine'},schein('von','Betrag'),h('div',{class:'naht'},w.kurs,tausch),schein('nach','Umgerechnet')),w.arten,h('div',{class:'tasten'},t),w.sichern);
   new ResizeObserver(([e])=>{platz=e.contentRect.width;passeAn()}).observe(w.von);
   document.fonts.load('700 100px Anybody').then(()=>{vergissMasse();passeAn()}).catch(()=>{});
 }
@@ -135,7 +146,8 @@ function zeigeWerte(){
   w.nach.textContent=e==null?'Kein Kurs':K.geld(e,opt.nach);
   for(const k of ['von','nach']){
     const c=opt[k]; w[k+'B'].textContent=c;w[k+'S'].textContent=K.waehrungName(c);
-    if(w[k+'C']!==c){w[k+'C']=c;w[k+'R'].replaceChildren(zeichne(c));const t=farben(c);w[k+'H'].style.setProperty('--h1',t[0]);w[k+'H'].style.setProperty('--h2',t[1]);if(k==='von')faerbe(t)}
+    const note=noteFuer(c,k==='von'?n:e??0), id=c+note.wert;
+    if(w[k+'C']!==id){w[k+'C']=id;bedrucke(w[k+'R'],note);const H=w[k+'H'].style;['--h1','--h2','--c'].forEach((v,i)=>H.setProperty(v,note.ton[i]??1));if(k==='von'){w.ton=note.ton;if(seite==='umrechnen')faerbe(note.ton)}}
     w[k+'R'].style.setProperty('--dreh',(k==='von'?dreh:-dreh)+'deg');
   }
   passeAn();
@@ -191,8 +203,8 @@ function zeitraum(g){
 const anzahl=n=>n===1?'1\u00a0Kauf':n+'\u00a0Käufe';
 function bauReisen(){
   const g=K.gruppieren(kaeufe,opt);
-  $('#reisen').replaceChildren(h('header',{class:'kopf'},h('h1',{},'Reisen')),
-    g.length?h('ul',{class:'reisen'},g.map(x=>h('li',{},h('a',{href:'#reise/'+encodeURIComponent(x.id),ton:tonVon(x)},h('div',{class:'platte'},rosetteVon(x,false)),h('b',{},nameVon(x)),h('span',{class:'betrag'},K.geld(x.summeEigen,opt.eigene)),h('span',{class:'leise klein'},zeitraum(x)+', '+anzahl(x.kaeufe.length)),x.waehrung!==opt.eigene&&h('span',{class:'betrag klein leise'},K.geld(x.summe,x.waehrung))))))
+  $('#reisen').replaceChildren(h('header',{class:'kopf'},h('h1',{},'Reisen'),zahnrad()),
+    g.length?h('ul',{class:'reisen'},g.map(x=>h('li',{},h('a',{href:'#reise/'+encodeURIComponent(x.id),ton:noteVon(x).ton},bedrucke(h('div',{class:'platte'}),noteVon(x),{fein:false,blaetter:3+Math.min(x.kaeufe.length,24)}),h('b',{},nameVon(x)),h('span',{class:'betrag'},K.geld(x.summeEigen,opt.eigene)),h('span',{class:'leise klein'},zeitraum(x)+', '+anzahl(x.kaeufe.length)),x.waehrung!==opt.eigene&&h('span',{class:'betrag klein leise'},K.geld(x.summe,x.waehrung))))))
     :h('div',{class:'leer'},h('h2',{},'Noch keine Käufe'),h('p',{},'Rechne einen Betrag um und tippe auf „Kauf speichern“. Käufe in derselben Währung und im selben Zeitraum landen automatisch in einer Reise.'),h('a',{class:'knopf haupt',href:'#umrechnen'},'Betrag umrechnen')));
 }
 function bauReise(id){
@@ -200,9 +212,9 @@ function bauReise(id){
   const summen={};for(const k of g.kaeufe){const a=k.kategorie||'Ohne Kategorie';summen[a]=(summen[a]||0)+k.eigen}
   const tage={};for(const k of g.kaeufe)(tage[k.tag]??=[]).push(k);
   const offen=g.kaeufe.filter(k=>k.kursOffen).length;
-  faerbe(tonVon(g));
+  faerbe(noteVon(g).ton);
   $('#reise').replaceChildren(h('div',{},
-    h('div',{class:'reisekopf'},h('div',{class:'platte'},rosetteVon(g,true)),h('header',{class:'kopf'},h('a',{class:'rund',href:'#reisen','aria-label':'Zurück zu den Reisen'},svg('M15 5l-7 7 7 7')),h('input',{class:'titel','aria-label':'Name der Reise',value:nameVon(g),maxlength:60,onchange:e=>{const n=e.target.value.trim();if(n&&n!==K.reiseName(g))namen[g.id]=n;else delete namen[g.id];schreib('namen',namen);abgleichSichern();e.target.value=nameVon(g)}})),
+    h('div',{class:'reisekopf'},bedrucke(h('div',{class:'platte'}),noteVon(g),{blaetter:3+Math.min(g.kaeufe.length,24)}),h('header',{class:'kopf'},h('a',{class:'rund',href:'#reisen','aria-label':'Zurück zu den Reisen'},svg('M15 5l-7 7 7 7')),h('input',{class:'titel','aria-label':'Name der Reise',value:nameVon(g),maxlength:60,onchange:e=>{const n=e.target.value.trim();if(n&&n!==K.reiseName(g))namen[g.id]=n;else delete namen[g.id];schreib('namen',namen);abgleichSichern();e.target.value=nameVon(g)}})),
     h('p',{class:'summe'},K.geld(g.summeEigen,opt.eigene)),
     h('p',{class:'leise'},(g.waehrung!==opt.eigene?K.geld(g.summe,g.waehrung)+', ':'')+(g.daheim||g.tage===1?'':'im Schnitt '+K.geld(g.summeEigen/g.tage,opt.eigene)+' pro Tag, ')+zeitraum(g))),
     offen>0&&h('p',{class:'klein leise'},`${anzahl(offen)} noch mit vorläufigem Kurs. Der Kurs vom Kauftag wird online automatisch nachgetragen.`),
@@ -407,7 +419,7 @@ function zeige(){
   for(const m of document.querySelectorAll('.seite')) m.hidden=m.id!==ziel;
   seite=ziel;zeige.key=key(ziel);
   for(const a of document.querySelectorAll('nav a')) a.hash==='#'+(ziel==='reise'?'reisen':ziel)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
-  faerbe(ziel==='essen'?BLATT:farben(opt.von));
+  faerbe(ziel==='essen'?BLATT:w.ton??noteFuer(opt.von,K.zahl(eingabe||'0')).ton);
   if(ziel==='umrechnen') zeigeWerte(); if(ziel==='reisen') bauReisen(); if(ziel==='reise') bauReise(decodeURIComponent(id||''));
   if(ziel==='essen'){if(!essenBereit){essenBereit=true;bauEssen()}else karte.invalidateSize()}
   $('#'+ziel).scrollTop=rollen[zeige.key]||0;
