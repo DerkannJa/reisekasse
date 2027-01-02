@@ -4,11 +4,12 @@
 import {LAND_WAEHRUNG} from './daten.js';
 import {farben,streu} from './muster.js';
 // [Farbwinkel 1, Farbwinkel 2, Sättigung]
-const F={grau:[250,210,.22],rot:[22,350,1.15],blau:[252,215,1],orange:[52,25,1.2],gruen:[150,185,1],gelb:[92,70,1.35],braun:[62,35,.75],violett:[305,340,1],rosa:[350,310,1],tuerkis:[200,235,1],oliv:[112,85,.8],lavendel:[290,265,.7]};
+// Euro-Töne nach den Bildern der künftigen Serie (Entwurf H, ecb.europa.eu, gewählt am 14.12.2026)
+const F={eisgrau:[232,118,.4],azur:[245,200,1.1],wiese:[140,122,1.15],sonne:[98,205,1.3],grau:[250,210,.22],rot:[22,350,1.15],blau:[252,215,1],orange:[52,25,1.2],gruen:[150,185,1],gelb:[92,70,1.35],braun:[62,35,.75],violett:[305,340,1],rosa:[350,310,1],tuerkis:[200,235,1],oliv:[112,85,.8],lavendel:[290,265,.7]};
 const R=s=>s.trim().split('\n').map(z=>{const [w,...n]=z.trim().split(' ');return[w,n.map(x=>{const [wert,farbe,motiv,arg]=x.split(':');return{wert:+wert,farbe,motiv,arg:arg===undefined?undefined:isNaN(arg)?arg:+arg}})]});
 export const NOTEN=Object.fromEntries(R(`
 JPY 1000:blau:welle 5000:violett:glyzinie 10000:braun:bahnhof
-EUR 5:grau:europa:0 10:rot:europa:1 20:blau:europa:2 50:orange:europa:3 100:gruen:europa:4 200:gelb:europa:5
+EUR 5:eisgrau:mauerlaeufer 10:rot:eisvogel 20:azur:bienenfresser 50:orange:storch 100:wiese:saebelschnaebler 200:sonne:basstoelpel
 USD 5:violett:tempelfront:attika 10:orange:tempelfront:giebel 20:gruen:tempelfront:fluegel 50:rosa:tempelfront:kuppel 100:tuerkis:tempelfront:turm
 GBP 5:tuerkis:turm 10:orange:tempelfront:fluegel 20:violett:schiff 50:rot:strahlen
 CHF 10:gelb:globus 20:rot:falter 50:gruen:berge 100:blau:wasser 200:braun:strahlen 1000:violett:sprache

@@ -21,6 +21,8 @@ const bogenform=(x,y,b,h)=>`M${x} ${y+h}V${y+b/2}A${b/2} ${b/2} 0 0 1 ${x+b} ${y
 const spitz=(x,y,b,h)=>`M${x} ${y+h}V${y+b*.8}Q${x+b*.05} ${y+b*.25} ${x+b/2} ${y}Q${x+b*.95} ${y+b*.25} ${x+b} ${y+b*.8}V${y+h}z`;
 const himmel=(z,a=.04,b=.2)=>z.f(eck(0,0,B,H),[b,a],0);
 const blatt=(x,y,l,w,a)=>{const p=new Path2D();p.ellipse(x+Math.cos(a)*l/2,y+Math.sin(a)*l/2,l/2,w/2,a,0,TAU);return p};
+// Federn rund um ein Gelenk, Länge läuft über l[0], l[1], l[2]
+const faecher=(z,x,y,a0,a1,l,n,w,[t0,t1])=>{for(let i=0;i<n;i++){const t=i/(n-1),a=a0+(a1-a0)*t,L=t<.5?l[0]+(l[1]-l[0])*t*2:l[1]+(l[2]-l[1])*(t*2-1);z.f(blatt(x+Math.cos(a)*L*.12,y+Math.sin(a)*L*.12,L*.88,w,a),[t0,t1,y,y+Math.sin(a)*L,x,x+Math.cos(a)*L],.6)}};
 
 export const MOTIVE={
   welle(z){ himmel(z,.06,.3);
@@ -44,23 +46,36 @@ export const MOTIVE={
       for(const q of [-19,19]){z.f(eck(x+q-5,Y-76,10,12),.25);z.f(`M${x+q-6} ${Y-76}L${x+q} ${Y-88}L${x+q+6} ${Y-76}z`,.7)}}
     z.f(eck(283,Y-62,24,62),.3);z.f(`M281 ${Y-62}L295 ${Y-77}L309 ${Y-62}z`,.6);z.f(bogenform(289,Y-22,12,22),.75);
     z.f(eck(180,Y,230,30),[.4,.1,Y,H]);},
-  europa(z,stil=0){ himmel(z,.02,.14);
-    for(let i=0;i<12;i++){const a=i/12*TAU,x=222+Math.cos(a)*25,y=44+Math.sin(a)*25;let d='';for(let k=0;k<10;k++){const q=-TAU/4+k/10*TAU,r=k%2?1.9:4.8;d+=(k?'L':'M')+(x+r*Math.cos(q))+' '+(y+r*Math.sin(q))}z.f(d+'z',.75,.5)}
-    const x=268,b=118,Y=150;
-    if(stil<5){ z.f(eck(x,18,b,Y-18),[.2,.42]);
-      for(let y=26;y<Y;y+=9)z.l(`M${x} ${y}H${x+b}`,.35);
-      const tor=(k,t)=>stil===2?spitz(x+24+k,34+k*1.1,b-48-2*k,Y-34-k*1.1):bogenform(x+24+k,38+k,b-48-2*k,Y-38-k);
-      const n=stil===1?5:stil===2?6:3;for(let i=0;i<n;i++)z.f(tor(i*3.2),i%2?.75:.15,.7);
-      z.f(tor(n*3.2),[.05,.3]);
-      if(stil===0||stil>=3)for(const q of [x+5,x+b-17]){z.f(eck(q,34,12,Y-34),[.1,.6,0,0,q,q+12]);for(let i=3;i<12;i+=3)z.l(`M${q+i} 36V${Y}`,.4);z.f(eck(q-2,29,16,5),.2)}
-      if(stil===1)for(const q of [x+6,x+16,x+b-22,x+b-12]){z.f(eck(q,62,6,Y-62),[.1,.65,0,0,q,q+6]);z.f(`M${q-2} 55h10l-2 7h-6z`,.3)}
-      if(stil===2)for(const q of [x+5,x+b-15]){z.f(eck(q,40,10,Y-40),.35);z.f(`M${q-2} 40L${q+5} 8L${q+12} 40z`,[.2,.7]);z.f(spitz(q+2.5,56,5,40),.85)}
-      if(stil<2)z.f(eck(x-5,12,b+10,8),.25);
-      if(stil===3){z.f(eck(x-4,24,b+8,6),.3);z.f(`M${x-4} 24L${x+b/2} 3L${x+b+4} 24z`,.2);z.f(kreis(x+b/2,16,4),.7)}
-      if(stil===4){z.f(`M${x-4} 26Q${x+12} 24 ${x+22} 12Q${x+b/2} -8 ${x+b-22} 12Q${x+b-12} 24 ${x+b+4} 26z`,[.1,.5,0,28]);z.f(kreis(x+b/2,16,8,6),.65);for(const q of [x+14,x+b-14])z.f(kreis(q,16,4,6),.4)}
-    } else { z.f(bogenform(x,10,b,Y-10),.2);for(let i=0;i<5;i++)z.l(bogenform(x+i*11,10+i*11,b-i*22,Y-10-i*11),1);for(let a=0;a<=12;a++){const q=Math.PI+a/12*Math.PI;z.l(`M${x+b/2+14*Math.cos(q)} ${69+14*Math.sin(q)}L${x+b/2+59*Math.cos(q)} ${69+59*Math.sin(q)}`,.7)}for(let q=x+11;q<x+b;q+=11)z.l(`M${q} 69V${Y}`,.7);z.f(bogenform(x+b/2-14,84,28,Y-84),.8) }
-    // Brücke davor
-    z.f(eck(190,146,220,7),.35);const w=stil>3?46:27;for(let q=192;q<400;q+=w)z.f(`M${q} 172V153h${w}V172h-4Q${q+w/2} ${stil===2?146:stil>3?152:154} ${q+4} 172z`,.5);},
+  // Euro: Vögel und Flusslandschaften des Entwurfs, den die EZB am 14.12.2026 gewählt hat
+  mauerlaeufer(z){ himmel(z,.05,.3);z.f('M180 128L214 78L230 96L262 44L288 92L318 62L350 104L376 74L410 118V170H180z',.12);z.f('M262 44L288 92L318 62L350 104V130H276L280 104z',.3,0);z.f('M180 142Q240 122 300 140T410 128V170H180z',[.2,.5,126,170]);
+    faecher(z,322,92,-1.95,-.55,[62,80,70],13,15,[.35,.95]);faecher(z,322,92,-1.75,-.75,[36,44,40],8,12,[.1,.5]);
+    faecher(z,300,98,2.25,3.45,[60,84,72],13,15,[.35,.95]);faecher(z,300,98,2.45,3.3,[36,46,42],8,12,[.1,.5]);
+    faecher(z,338,118,.55,1.25,[34,38,34],6,10,[.5,.95]);
+    z.f('M276 62Q286 54 297 62Q318 74 340 104Q348 120 340 126Q318 126 302 108Q290 92 280 78Q272 72 276 62z',[.02,.55,56,126,286,330]);z.f('M277 64Q262 54 240 53Q260 58 275 69z',.9);z.f(kreis(286,66,2.4),1);for(let i=0;i<5;i++)z.l(`M${300+i*7} ${80+i*8}q8 0 12 7`,.5)},
+  eisvogel(z){ himmel(z,.05,.22);z.f('M180 92L204 76L224 82L236 96V170H180z',[.35,.8,76,170]);z.f('M262 104L286 92L410 112V170H262z',[.3,.7,92,170]);z.f('M228 0H256Q254 60 262 104Q268 140 262 170H226Q236 120 230 84z',.02);for(let i=0;i<7;i++)z.l(`M${232+i*3.6} 0Q${231+i*3.6} 70 ${236+i*3.8} 104T${232+i*4.4} 170`,.5);for(const r of [14,24,34])z.l(kreis(384,58,r,r*.35),.5);
+    z.f('M236 160Q300 138 408 126V133Q310 146 240 168z',[.6,.95,126,166]);z.f('M330 118L346 158L336 160L322 122z',[.6,.9]);
+    z.f('M292 62Q276 92 294 120Q308 138 326 134Q350 122 350 92Q348 66 334 54z',[.05,.6,0,0,284,350]);z.f('M332 52Q356 66 356 98Q354 122 338 134Q346 104 332 78Q324 62 332 52z',[.6,.95,52,134]);for(let i=0;i<6;i++)z.l(`M${338+i*1.5} ${72+i*9}q8 2 12 -2`,.6);
+    z.f('M282 46Q284 20 312 18Q338 20 340 46Q338 64 318 68Q294 70 282 58z',[.55,.9,18,66]);z.f('M284 48L226 46Q222 48 226 50L286 58z',[.75,1,46,58]);z.l('M228 48.5L288 53',.6);z.f('M288 54Q302 50 316 54Q312 64 296 64z',.3);z.f('M316 54Q332 52 336 60Q330 68 318 66z',0);z.f('M288 62Q300 72 318 68Q308 78 292 72z',0,.5);z.f(kreis(302,43,5.4),1);z.f(kreis(300.5,41.3,1.5),0,0);for(let i=0;i<5;i++)for(let k=0;k<4;k++)z.f(kreis(296+i*8,24+k*5+Math.abs(i-2),.9),0,0);z.l('M312 134v8M322 134v7',2)},
+  bienenfresser(z){ himmel(z,.05,.3);z.f('M180 72Q214 58 240 92Q256 116 262 138H180z',[.3,.65,62,138]);z.f('M410 64Q372 62 346 96Q330 116 322 138H410z',[.25,.6,62,138]);z.f('M180 138Q250 118 292 122Q350 124 410 138V170H180z',[.08,.4,120,170]);for(let i=0;i<6;i++)z.l(`M${262-i*14} ${128+i*7}q20 -4 40 0t40 0 30 0`,.6);
+    z.f('M196 84Q270 92 330 108Q374 120 408 138V143Q370 127 326 114Q266 98 196 90z',[.7,1]);
+    for(const [x,y,s,d] of [[252,90,1,1],[318,106,1,1],[372,122,.92,-1]]){const X=v=>x+v*s*d,Y=v=>y+v*s,q=(a,b)=>`${X(a)} ${Y(b)}`;
+      z.f(`M${q(-6,-8)}L${q(-20,44)}L${q(-14,46)}L${q(-9,38)}L${q(-7,48)}L${q(-3,40)}L${q(5,-4)}z`,[.4,.9,Y(0),Y(46)]);
+      z.f(`M${q(-10,-44)}Q${q(-20,-20)} ${q(-10,2)}Q${q(0,10)} ${q(9,-4)}Q${q(18,-24)} ${q(11,-44)}z`,[.1,.65,0,0,X(12),X(-14)]);z.f(`M${q(-10,-38)}Q${q(-22,-10)} ${q(-10,16)}Q${q(0,-4)} ${q(-1,-28)}z`,[.45,.9,Y(-38),Y(14)]);
+      z.f(kreis(X(2),Y(-50),12,10.5),[.25,.7,Y(-60),Y(-42)]);z.f(`M${q(-2,-44)}Q${q(10,-34)} ${q(13,-46)}z`,0,.5);z.f(`M${q(-8,-50)}Q${q(2,-55)} ${q(14,-53)}Q${q(28,-54)} ${q(37,-45)}Q${q(26,-49)} ${q(13,-48)}Q${q(2,-47)} ${q(-8,-50)}z`,1);z.f(kreis(X(6),Y(-52),1.1),0,0)}},
+  storch(z){ himmel(z,.2,.42);z.f('M180 96Q240 82 300 92T410 86V170H180z',[.25,.55,86,170]);z.f('M388 94Q352 98 366 106Q388 114 352 122Q306 130 330 142Q352 156 300 170H384Q400 150 372 138Q358 130 384 122Q408 112 388 104Q376 99 396 95z',.02);z.l('M180 112Q230 104 290 112M180 130Q220 122 282 132M392 130q10 4 18 2',.5);
+    faecher(z,322,76,-1.5,-.62,[66,82,78],11,13,[.7,1]);faecher(z,316,80,-1.5,-.55,[44,50,44],8,14,[0,.14]);
+    faecher(z,296,96,1.95,2.85,[66,84,76],11,13,[.7,1]);faecher(z,300,92,1.9,2.9,[42,50,46],8,14,[0,.14]);
+    z.f('M340 106L388 136L392 142L384 139L336 112z',.75);z.f('M232 62Q240 54 250 60Q274 66 304 70Q332 82 348 110Q352 118 342 118Q312 112 294 94Q272 78 246 72Q234 70 232 62z',[0,.16,58,118]);z.f('M236 60L192 54Q190 56 193 58L235 67z',.7);z.f(kreis(242,62,1.9),1)},
+  saebelschnaebler(z){ himmel(z,.2,.42);z.f('M180 74Q260 66 410 72V170H180z',[.08,.45,72,170]);for(let i=0;i<9;i++)z.l(`M${186+i%3*18} ${82+i*10}h${60+i*5}m22 0h${50+i*4}`,.5);
+    z.l('M330 104L334 158M346 104L344 158M240 124L244 160M252 124L252 160',2);z.l('M326 159h16M338 160h16M238 161h20',.8);
+    z.f('M300 30Q304 18 318 20Q332 24 330 42Q328 56 342 62Q370 66 384 84L392 92Q366 108 340 108Q314 102 312 76Q316 56 310 44Q302 40 300 30z',[0,.14,20,108]);z.f('M300 30Q304 18 318 20Q332 24 331 42Q330 52 334 58Q322 52 318 40Q310 34 300 34z',.95);z.f('M302 31Q280 38 262 30Q258 27 256 24Q262 42 284 41Q296 40 304 36z',1);z.f('M330 66Q356 68 386 88Q366 88 346 80z',.95);z.f('M326 82Q348 96 380 94Q352 106 332 98z',.9);z.f(kreis(311,29,1.3),0,0);
+    z.f('M220 142Q212 138 214 128Q218 118 226 112Q246 92 284 90L290 88Q282 108 260 122Q240 130 230 128Q228 138 220 142z',[0,.14,88,142]);z.f('M212 134Q212 124 222 114Q230 106 236 106Q228 118 226 130Q226 140 218 142z',.95);z.f('M216 140Q214 156 200 166Q206 152 210 138z',1);z.f('M240 104Q260 94 288 90Q270 104 248 108z',.95);
+    const r=zufall(6);for(let i=0;i<22;i++){const x=362+r()*40,h=24+r()*40;z.l(`M${x} 170Q${x+1} ${170-h*.6} ${x+(r()-.3)*12} ${170-h}`,.9)}},
+  basstoelpel(z){ himmel(z,.2,.42);for(let i=0;i<5;i++){const y=92+i*17,a=i%2?-1:1;z.f(`M180 ${y}Q225 ${y-13*a} 270 ${y}T350 ${y}T430 ${y}V170H180z`,i%2?.1+i*.06:.3+i*.08,.6)}
+    z.f('M312 68Q310 34 330 2L338 -12L362 -12Q350 24 344 72z',[0,.16,0,0,312,352]);z.f('M322 18L338 -12H364Q354 6 350 30Q336 22 322 18z',.95);
+    z.f('M308 86Q292 118 296 150L302 182H318Q322 140 340 98z',[0,.16,0,0,298,338]);z.f('M296 140L302 182H318L322 146Q308 150 296 140z',.95);
+    z.f('M246 58Q256 50 268 57Q300 62 334 74Q362 86 396 104Q362 104 332 100Q300 96 276 80Q258 76 248 70z',[0,.16,56,104]);z.f('M249 57Q226 58 204 66Q226 70 250 69z',[.3,.7,57,70]);z.l('M208 66L252 64',.8);z.f(kreis(257,61,2.6),.1);z.f(kreis(257,61,1.3),1,0);for(let i=0;i<5;i++)z.l(`M${318+i*4} ${8+i*12}q12 3 26 -2M${300+i*3} ${138-i*9}q10 4 22 0`,.4);
+    for(const [x,y] of [[222,24],[242,34],[380,54]])z.l(`M${x-9} ${y-3}q6 -4 9 3q3 -7 10 -3`,1.2)},
   tempelfront(z,art='giebel'){ himmel(z,.02,.2);const Y=146,x=218,b=164;
     for(let i=0;i<4;i++)z.f(eck(x-8-i*4,Y-8+i*5,b+16+i*8,5),[.08,.3,Y-8+i*5,Y-3+i*5]);
     if(art!=='turm'){
@@ -131,7 +146,7 @@ export async function stechen(motiv,arg){
   const weich=aus.createLinearGradient(178,0,236,0);weich.addColorStop(0,'rgba(0,0,0,0)');weich.addColorStop(1,'#000');aus.globalCompositeOperation='destination-in';aus.fillStyle=weich;aus.fillRect(0,0,B,H);aus.globalCompositeOperation='source-over';aus.fillStyle='#000';
   // Aufdruck nach den EZB-Regeln für Abbildungen
   aus.save();aus.translate(308,88);aus.rotate(-.5);aus.font='700 27px Arial, sans-serif';aus.textAlign='center';aus.textBaseline='middle';
-  aus.globalCompositeOperation='destination-out';aus.globalAlpha=motiv==='europa'?.7:.5;aus.fillText('SPECIMEN',0,0);aus.globalCompositeOperation='source-over';aus.globalAlpha=.75;aus.lineWidth=.4;aus.strokeText('SPECIMEN',0,0);aus.restore();
+  aus.globalCompositeOperation='destination-out';aus.globalAlpha=.5;aus.fillText('SPECIMEN',0,0);aus.globalCompositeOperation='source-over';aus.globalAlpha=.75;aus.lineWidth=.4;aus.strokeText('SPECIMEN',0,0);aus.restore();
   return ac.convertToBlob?ac.convertToBlob():new Promise(ok=>ac.toBlob(ok));
 }
 
