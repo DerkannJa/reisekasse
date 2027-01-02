@@ -51,7 +51,7 @@ const optSichern=()=>schreib('einstellungen',opt);
 function kaeufeSichern(){
   K.gruppieren(kaeufe,opt);
   if(!schreib('kaeufe',kaeufe)) melde('Speicher voll. Sichere deine Daten in den Einstellungen.');
-  abgleichSichern();
+  abgleichSichern();planeAbgleich();
 }
 // Merkt sich, was sich geändert hat, damit der Abgleich später nur Neues schickt und Löschungen mitnimmt
 function abgleichSichern(){
@@ -223,7 +223,7 @@ function bauReise(id){
   const offen=g.kaeufe.filter(k=>k.kursOffen).length;
   faerbe(noteVon(g).ton);
   $('#reise').replaceChildren(h('div',{},h('h1',{class:'unsichtbar'},nameVon(g)),
-    h('div',{class:'reisekopf'},bedrucke(h('div',{class:'platte'}),noteVon(g),{blaetter:3+Math.min(g.kaeufe.length,24)}),h('header',{class:'kopf'},h('a',{class:'rund',href:'#reisen','aria-label':'Zurück zu den Reisen'},svg('M15 5l-7 7 7 7')),h('input',{class:'titel','aria-label':'Name der Reise',value:nameVon(g),maxlength:60,onchange:e=>{const n=e.target.value.trim();if(n&&n!==K.reiseName(g))namen[g.id]=n;else delete namen[g.id];schreib('namen',namen);abgleichSichern();e.target.value=nameVon(g)}})),
+    h('div',{class:'reisekopf'},bedrucke(h('div',{class:'platte'}),noteVon(g),{blaetter:3+Math.min(g.kaeufe.length,24)}),h('header',{class:'kopf'},h('a',{class:'rund',href:'#reisen','aria-label':'Zurück zu den Reisen'},svg('M15 5l-7 7 7 7')),h('input',{class:'titel','aria-label':'Name der Reise',value:nameVon(g),maxlength:60,onchange:e=>{const n=e.target.value.trim();if(n&&n!==K.reiseName(g))namen[g.id]=n;else delete namen[g.id];schreib('namen',namen);abgleichSichern();planeAbgleich();e.target.value=nameVon(g)}})),
     h('p',{class:'summe'},K.geld(g.summeEigen,opt.eigene)),
     h('p',{class:'leise'},(g.waehrung!==opt.eigene?K.geld(g.summe,g.waehrung)+', ':'')+(g.daheim||g.tage===1?'':'im Schnitt '+K.geld(g.summeEigen/g.tage,opt.eigene)+' pro Tag, ')+zeitraum(g))),
     offen>0&&h('p',{class:'klein leise'},`${anzahl(offen)} noch mit vorläufigem Kurs. Der Kurs vom Kauftag wird online automatisch nachgetragen.`),
@@ -256,13 +256,17 @@ async function teile(name,typ,text){
 
 /* ---------- Gemeinsam abgleichen ---------- */
 // Adresse und Zugangscode liegen nur auf diesem Gerät (nicht in der Sicherung, nicht im Code)
+// Jede Änderung geht kurz darauf von selbst raus; mehrere schnell hintereinander zusammen
+let syncTimer=0, syncOffen=false;
+function planeAbgleich(){syncOffen=true;clearTimeout(syncTimer);syncTimer=setTimeout(()=>abgleichen(false),1200)}
 async function abgleichen(manuell){
   const c=lies('sync',null);
   if(!c?.url||!c?.code){if(manuell)melde('Bitte Adresse und Zugangscode eintragen');return}
   if(syncLaeuft) return;
-  syncLaeuft=true; abgleichSichern();
+  syncLaeuft=true; syncOffen=false; clearTimeout(syncTimer); abgleichSichern(); let ok=false;
   try{
-    const r=await fetch(c.url.replace(/\/+$/,'')+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.code},body:JSON.stringify({kaeufe:paket(abgleich.kaeufe),namen:paket(abgleich.namen)}),signal:AbortSignal.timeout(20000)});
+    const daten=JSON.stringify({kaeufe:paket(abgleich.kaeufe),namen:paket(abgleich.namen)}), vorher=JSON.stringify([kaeufe,namen]);
+    const r=await fetch(c.url.replace(/\/+$/,'')+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.code},body:daten,keepalive:daten.length<30000/* läuft weiter, wenn die App geschlossen wird; Browsergrenze 64 KB */,signal:AbortSignal.timeout(20000)});
     if(r.status===401) throw new Error('Zugangscode stimmt nicht');
     if(r.status===429) throw new Error('Zu viele Versuche, bitte später erneut');
     if(!r.ok) throw new Error('Server antwortet mit '+r.status);
@@ -276,11 +280,13 @@ async function abgleichen(manuell){
     K.gruppieren(kaeufe,opt);
     schreib('kaeufe',kaeufe); schreib('namen',namen); schreib('abgleich',abgleich);
     schreib('sync',{...c,zuletzt:Date.now()});
-    if(!$('#blatt').open) zeige();
+    ok=true;
+    // Nur neu zeichnen, wenn etwas dazukam, und nie in einen Namen hinein, der gerade getippt wird
+    if(!$('#blatt').open&&!document.activeElement?.matches('.titel')&&JSON.stringify([kaeufe,namen])!==vorher) zeige();
     if(manuell) melde('Abgleich erledigt');
   }catch(e){
     if(manuell) melde('Abgleich fehlgeschlagen: '+(e.name==='TimeoutError'?'Server antwortet nicht':e instanceof TypeError?'keine Verbindung zum Server':e.message));
-  }finally{syncLaeuft=false}
+  }finally{syncLaeuft=false;if(!ok)syncOffen=true;else if(syncOffen)planeAbgleich()}
 }
 
 /* ---------- Einstellungen ---------- */
@@ -449,10 +455,10 @@ addEventListener('keydown',e=>{
   const t=/^\d$/.test(e.key)?e.key:e.key===','||e.key==='.'?',':e.key==='Backspace'?'weg':null;
   if(t){e.preventDefault();tippen(t)} else if(e.key==='Enter'&&document.activeElement===document.body) kaufSpeichern();
 });
-addEventListener('online',aktualisiereKurse);
+addEventListener('online',()=>{aktualisiereKurse();if(syncOffen)abgleichen(false)});
 let neuLaden=false;
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(neuLaden)location.reload();return}
+  if(document.hidden){if(syncOffen)abgleichen(false);if(neuLaden)location.reload();return}
   landPruefen();if(seite==='umrechnen')zeigeWerte();aktualisiereKurse();abgleichen(false);navigator.serviceWorker?.getRegistration().then(r=>r?.update()).catch(()=>{});
 });
 
