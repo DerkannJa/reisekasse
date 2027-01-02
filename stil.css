@@ -5,15 +5,17 @@
 @property --h1{syntax:"<number>";inherits:true;initial-value:8}
 @property --c{syntax:"<number>";inherits:true;initial-value:1}
 @property --h2{syntax:"<number>";inherits:true;initial-value:300}
-:root{color-scheme:light dark;--unten:env(safe-area-inset-bottom,0px);--oben:env(safe-area-inset-top,0px);--schau:Anybody,Overpass,system-ui,sans-serif}
+:root{color-scheme:light;--unten:env(safe-area-inset-bottom,0px);--oben:env(safe-area-inset-top,0px);--schau:Anybody,Overpass,system-ui,sans-serif}
 /* Abgeleitete Farben an jedem Element neu rechnen, das eigene Farbwinkel setzt */
 :root,.halt,.kurs,.reisen a,.passkarte,dialog{
   --papier:oklch(.965 calc(.016*var(--c)) var(--h1));--schein:oklch(.905 calc(.052*var(--c)) var(--h1));--tinte:oklch(.29 calc(.105*var(--c)) var(--h1));--leise:oklch(.43 calc(.07*var(--c)) var(--h1));--rand:oklch(.8 calc(.045*var(--c)) var(--h1));
   --iris-a:oklch(.55 calc(.17*var(--c)) var(--h1));--iris-b:oklch(.58 calc(.16*var(--c)) var(--h2));--rot:#A81B14;--blatt:#08683F;--kraft:.34;--druck-a:oklch(.4 calc(.125*var(--c)) var(--h1));--druck-b:oklch(.43 calc(.14*var(--c)) var(--h2))}
 /* Dunkel ist der Schein unter UV-Licht: Papier schwarz, Linien leuchten */
-@media(prefers-color-scheme:dark){:root,.halt,.kurs,.reisen a,.passkarte,dialog{
+/* data-dunkel setzt js/design.js; :where hält die Gewichtung der Regeln gleich */
+:root:where([data-dunkel]){color-scheme:dark}
+:root:where([data-dunkel]),:where([data-dunkel]) .halt,:where([data-dunkel]) .kurs,:where([data-dunkel]) .reisen a,:where([data-dunkel]) .passkarte,:where([data-dunkel]) dialog{
   --papier:oklch(.17 calc(.035*var(--c)) var(--h1));--schein:oklch(.225 calc(.062*var(--c)) var(--h1));--tinte:oklch(.95 calc(.035*var(--c)) var(--h1));--leise:oklch(.78 calc(.055*var(--c)) var(--h1));--rand:oklch(.4 calc(.06*var(--c)) var(--h1));
-  --iris-a:oklch(.76 calc(.2*var(--c)) var(--h1));--iris-b:oklch(.8 calc(.19*var(--c)) var(--h2));--rot:#FF9C92;--blatt:#5FD39B;--kraft:.34;--druck-a:oklch(.76 calc(.16*var(--c)) var(--h1));--druck-b:oklch(.8 calc(.17*var(--c)) var(--h2))}}
+  --iris-a:oklch(.76 calc(.2*var(--c)) var(--h1));--iris-b:oklch(.8 calc(.19*var(--c)) var(--h2));--rot:#FF9C92;--blatt:#5FD39B;--kraft:.34;--druck-a:oklch(.76 calc(.16*var(--c)) var(--h1));--druck-b:oklch(.8 calc(.17*var(--c)) var(--h2))}
 @media(prefers-reduced-motion:no-preference){:root,.halt,.kurs{transition:--h1 .22s,--h2 .22s,--c .22s}.stich{transition:opacity .35s}.rosette svg{transition:transform .7s cubic-bezier(.2,.8,.2,1)}}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}

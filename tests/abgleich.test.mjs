@@ -110,3 +110,12 @@ test('Server: Zugangscode, Zusammenführen zweier Geräte, Löschung, CORS', asy
 test('Server verweigert zu kurze Zugangscodes', () => {
   assert.throws(() => baueServer({ token: 'kurz', dataDir: os.tmpdir(), log: () => {} }));
 });
+
+test('Kauf ohne Kategorie und Notiz wird vom Server angenommen', () => {
+  const r = A.erfasse({}, [{ id: 'a', betrag: 5, waehrung: 'JPY', kategorie: null, notiz: null }], 1, A.KAUF_FELDER);
+  assert.ok(A.saeubern(A.paket(r), A.KAUF_FELDER));
+  // Altbestand mit leeren Feldern: kein neuer Zeitstempel, trotzdem verschickbar
+  const alt = { a: { id: 'a', betrag: 5, kategorie: null, geaendert: 1 } };
+  A.erfasse(alt, [{ id: 'a', betrag: 5, kategorie: null }], 9, A.KAUF_FELDER);
+  assert.equal(alt.a.geaendert, 1); assert.ok(A.saeubern(A.paket(alt), A.KAUF_FELDER));
+});

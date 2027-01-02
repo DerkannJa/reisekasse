@@ -4,7 +4,7 @@ import {SPRACHEN,spracheFuer} from './karte.js';
 import {zeichne,fuelle,vergissMasse,BLATT} from './muster.js';
 import {stich} from './stich.js';
 import {noteFuer,aufschrift} from './noten.js';
-import {erfasse,zusammenfuehren,lebend,KAUF_FELDER,NAME_FELDER} from './abgleich.js';
+import {erfasse,zusammenfuehren,lebend,paket,KAUF_FELDER,NAME_FELDER} from './abgleich.js';
 
 /* ---------- Helfer und Speicher ---------- */
 const $=s=>document.querySelector(s);
@@ -262,14 +262,17 @@ async function abgleichen(manuell){
   if(syncLaeuft) return;
   syncLaeuft=true; abgleichSichern();
   try{
-    const r=await fetch(c.url.replace(/\/+$/,'')+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.code},body:JSON.stringify({kaeufe:abgleich.kaeufe,namen:abgleich.namen}),signal:AbortSignal.timeout(20000)});
+    const r=await fetch(c.url.replace(/\/+$/,'')+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.code},body:JSON.stringify({kaeufe:paket(abgleich.kaeufe),namen:paket(abgleich.namen)}),signal:AbortSignal.timeout(20000)});
     if(r.status===401) throw new Error('Zugangscode stimmt nicht');
     if(r.status===429) throw new Error('Zu viele Versuche, bitte später erneut');
     if(!r.ok) throw new Error('Server antwortet mit '+r.status);
     const j=await r.json();
-    abgleich={kaeufe:j.kaeufe,namen:j.namen};
-    kaeufe=lebend(j.kaeufe);
-    namen=Object.fromEntries(lebend(j.namen).map(x=>[x.id,x.v]));
+    // Was während der Anfrage gespeichert, geändert oder gelöscht wurde, ist jünger und bleibt erhalten
+    abgleich={kaeufe:zusammenfuehren(abgleich.kaeufe,j.kaeufe),namen:zusammenfuehren(abgleich.namen,j.namen)};
+    // Vorhandene Käufe behalten ihr Objekt, sonst liefen „Rückgängig“ und ein offenes Bearbeiten ins Leere
+    const da=new Map(kaeufe.map(k=>[k.id,k]));
+    kaeufe=lebend(abgleich.kaeufe).map(n=>{const k=da.get(n.id)??{id:n.id};for(const f of KAUF_FELDER)k[f]=n[f]??null;return k});
+    namen=Object.fromEntries(lebend(abgleich.namen).map(x=>[x.id,x.v]));
     K.gruppieren(kaeufe,opt);
     schreib('kaeufe',kaeufe); schreib('namen',namen); schreib('abgleich',abgleich);
     schreib('sync',{...c,zuletzt:Date.now()});
@@ -298,7 +301,8 @@ function einstellungen(){
   const standText=()=>{const z=lies('sync',{})?.zuletzt;return z?'Zuletzt abgeglichen: '+new Date(z).toLocaleString('de-DE',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'Noch nicht abgeglichen.'};
   const st=h('p',{class:'leise klein'},standText());
   const speichereSync=()=>{const u=syncUrl.value.trim(),cd=syncCode.value;if(!u&&!cd) return schreib('sync',null);schreib('sync',{...(lies('sync',{})||{}),url:u,code:cd})};
-  oeffne('Einstellungen',h('label',{},'Eigene Währung',e),h('label',{},'Heimatland',l),h('label',{},'Neue Reise beginnt',p),
+  const aus=lies('design','auto'),design=h('select',{class:'feld',onchange:()=>{schreib('design',design.value);dispatchEvent(new Event('design'))}},[['auto','Wie am Gerät'],['hell','Hell'],['dunkel','Dunkel']].map(([v,n])=>h('option',{value:v,selected:v===aus},n)));
+  oeffne('Einstellungen',h('label',{},'Design',design),h('label',{},'Eigene Währung',e),h('label',{},'Heimatland',l),h('label',{},'Neue Reise beginnt',p),
     h('h2',{},'Gemeinsam mit Lisa'),h('p',{class:'leise klein'},'Ihr beide tragt dieselbe Adresse und denselben Zugangscode ein. Käufe und Reisenamen gleichen sich dann ab. Die Merkliste bleibt auf jedem Gerät.'),
     h('label',{},'Server-Adresse',syncUrl),h('label',{},'Zugangscode',syncCode),
     h('div',{class:'zwei'},h('button',{class:'knopf',onclick:async()=>{speichereSync();await abgleichen(true);st.textContent=standText()}},'Jetzt abgleichen'),h('button',{class:'knopf gefahr',onclick:()=>{schreib('sync',null);syncUrl.value='';syncCode.value='';st.textContent='Abgleich ist ausgeschaltet.';melde('Abgleich ausgeschaltet')}},'Abgleich trennen')),

@@ -8,7 +8,8 @@ export const KAUF_FELDER = ['zeit', 'tag', 'betrag', 'waehrung', 'land', 'katego
 export const NAME_FELDER = ['v'];
 export const MAX_DATENSAETZE = 5000;
 
-const teil = (o, felder) => { const r = {}; for (const f of felder) if (o[f] !== undefined) r[f] = o[f]; return r; };
+// Leere Felder (null) gelten als nicht vorhanden: der Server nimmt nur Text, Zahlen und ja/nein an.
+const teil = (o, felder) => { const r = {}; for (const f of felder) if (o[f] != null) r[f] = o[f]; return r; };
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Hält `records` (Objekt id -> Datensatz) mit der Liste der aktuellen Einträge deckungsgleich.
@@ -22,6 +23,11 @@ export function erfasse(records, liste, jetzt, felder) {
   }
   for (const id of Object.keys(records)) if (!da.has(id) && !records[id].geloescht) records[id] = { id, geloescht: true, geaendert: jetzt };
   return records;
+}
+
+// Fassung zum Verschicken, ohne leere Felder
+export function paket(records) {
+  return Object.fromEntries(Object.entries(records).map(([id, r]) => [id, Object.fromEntries(Object.entries(r).filter(([, v]) => v != null))]));
 }
 
 // Je Datensatz der jüngere Stand. Bei Gleichstand gilt der Stand von `fern`.
