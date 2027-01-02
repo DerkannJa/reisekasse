@@ -29,15 +29,19 @@ await p.evaluate(()=>{const T=86400000,t=n=>{const d=new Date(Date.now()-n*T);re
 await p.reload();await p.getByRole('link',{name:'Reisen'}).click();await p.locator('.reisen li').first().waitFor();assert.equal(await p.locator('.reisen li').count(),4);await bild(p,'2-reisen');
 await p.locator('.reisen a').first().click();await p.locator('.kauf').first().waitFor();await bild(p,'3-reise');
 await p.getByLabel('Name der Reise').fill('Tokio');await p.getByLabel('Name der Reise').blur();
+// Tastatur: nach dem Speichern steht der Fokus wieder auf demselben Kauf, auch wenn die Liste neu gebaut wurde
+const fokus=s=>s.evaluate(()=>document.activeElement.textContent.trim());assert.equal(await p.locator('#reise h1').count(),1);
+await p.locator('.kauf',{hasText:'Ramen'}).focus();await p.keyboard.press('Enter');await p.getByLabel('Notiz').fill('Ramen und Tee');await p.getByRole('button',{name:'Änderung speichern'}).focus();await p.keyboard.press('Enter');await p.waitForTimeout(300);assert.match(await fokus(p),/Ramen und Tee/);
 // Datum zurückversetzen: wandert in neue Reise, Tageskurs (100) wird nachgeladen
 await p.locator('.kauf',{hasText:'Spielhalle'}).click();await bild(p,'4-bearbeiten');
-await p.getByLabel('Datum').fill('2026-02-02');await p.getByRole('button',{name:'Änderung speichern'}).click();await p.waitForTimeout(500);
+await p.getByRole('textbox',{name:'Betrag'}).fill('');assert.ok(await p.getByRole('button',{name:'Änderung speichern'}).isDisabled(),'leerer Betrag speicherbar');await p.getByRole('textbox',{name:'Betrag'}).fill('5400');await p.getByLabel('Datum').fill('2026-02-02');await p.getByRole('button',{name:'Änderung speichern'}).click();await p.waitForTimeout(500);
 assert.equal(await p.evaluate(()=>JSON.parse(localStorage['rk-kaeufe']).find(k=>k.notiz==='Spielhalle').eigen),54);
 await p.getByRole('link',{name:'Zurück zu den Reisen'}).click();await p.locator('.reisen li').first().waitFor();assert.equal(await p.locator('.reisen li').count(),5);assert.match(await p.locator('.reisen b').first().textContent(),/Tokio/);
 // Essen
-await p.getByRole('link',{name:'Vegan essen'}).click();await p.locator('.ort').first().waitFor();await p.waitForTimeout(900);
+await p.getByRole('link',{name:'Vegan essen'}).click();await p.locator('button.ort').first().waitFor();await p.waitForTimeout(900);
 assert.equal(await p.locator('.ort').count(),4);assert.match(await p.locator('.ort').first().textContent(),/Saishoku.*Rein vegan.*Geöffnet/);await bild(p,'5-essen');
-await p.locator('.ort').first().click();await bild(p,'6-ort');await p.getByRole('button',{name:'Merken',exact:true}).click();await p.getByRole('button',{name:'Vegan-Karte zeigen'}).click();assert.match(await p.locator('.vorzeigen').first().textContent(),/ヴィーガン/);await bild(p,'7-karte');
+await p.getByRole('button',{name:'Rein vegan',exact:true}).focus();await p.keyboard.press('Enter');assert.equal(await fokus(p),'Rein vegan');assert.equal(await p.locator('.ort').count(),1);await p.getByRole('button',{name:'Alle',exact:true}).click();
+await p.locator('.ort').first().focus();await p.keyboard.press('Enter');await bild(p,'6-ort');await p.getByRole('button',{name:'Merken',exact:true}).focus();await p.keyboard.press('Enter');assert.equal(await fokus(p),'Nicht mehr merken');await p.keyboard.press('Escape');await p.waitForTimeout(200);assert.match(await fokus(p),/Saishoku/);await p.locator('.ort').first().click();await p.getByRole('button',{name:'Vegan-Karte zeigen'}).click();assert.match(await p.locator('.vorzeigen').first().textContent(),/ヴィーガン/);await bild(p,'7-karte');
 await p.goBack();assert.equal(await p.locator('dialog[open]').count(),0);assert.match(p.url(),/essen/);
 await p.getByLabel('Ort suchen').fill('Bangkok');await p.getByRole('button',{name:'Suchen'}).click();await p.getByText('Vegan-Karte auf Thailändisch zeigen').waitFor();
 await p.getByRole('button',{name:'Gemerkt'}).click();assert.match(await p.locator('.ort').first().textContent(),/Saishoku/);
@@ -49,7 +53,7 @@ await p.getByRole('link',{name:'Reisen'}).click();await p.locator('.reisen li').
 // Klein, dunkel; nichts ragt seitlich heraus
 const q=await neu({viewport:{width:360,height:640},colorScheme:'dark'});await tip(q,'98765');for(const t of ['4321','000'])await tip(q,t==='000'?['000']:t);assert.ok(await q.evaluate(()=>[...document.querySelectorAll('.halt output')].every(o=>{const r=document.createRange();r.selectNodeContents(o);return r.getBoundingClientRect().right<=innerWidth-8})),'langer Betrag ragt heraus');for(const s of ['umrechnen','reisen','essen']){await q.evaluate(s=>location.hash=s,s);await q.waitForTimeout(700);assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.seite:not([hidden])')].every(x=>x.scrollWidth<=x.clientWidth)),s+' zu breit');await bild(q,'klein-'+s)}
 // Alle drei Server lehnen einmal ab: die App versucht es von selbst noch einmal
-ablehnen=3;const a=await neu();await a.evaluate(()=>location.hash='essen');await a.getByText('sind ausgelastet').waitFor();await a.locator('.ort').first().waitFor({timeout:9000});
+ablehnen=3;const a=await neu();await a.evaluate(()=>location.hash='essen');await a.getByText('sind ausgelastet').waitFor();assert.equal(await a.locator('.geist').count(),5);await a.locator('button.ort').first().waitFor({timeout:9000});assert.equal(await a.locator('.geist').count(),0);
 // Offline-Start über den Service Worker
 const c=await b.newContext({serviceWorkers:'allow',locale:'de-DE',timezoneId:'Europe/Berlin'});const o=await c.newPage();await o.goto(url);await o.evaluate(()=>navigator.serviceWorker.ready);await o.waitForTimeout(800);srv.closeAllConnections();await c.setOffline(true);await o.reload();assert.equal(await o.getByRole('button',{name:'Kauf speichern'}).count(),1);assert.match(await o.locator('.halt output').nth(1).textContent(),/€/);
 await b.close();srv.close();assert.deepEqual(fehler,[]);console.log('Oberfläche: alles in Ordnung');

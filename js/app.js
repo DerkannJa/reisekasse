@@ -37,6 +37,9 @@ function bedrucke(platte,n,opt){
   return platte;
 }
 function faerbe(t){const r=document.documentElement.style;r.setProperty('--h1',t[0]);r.setProperty('--h2',t[1]);r.setProperty('--c',t[2]??1)}
+// Wird eine Liste neu gebaut, bleibt der Tastaturfokus auf demselben Eintrag (data-k), sonst auf der Seite
+function fokusAuf(key){const e=key&&document.querySelector(`[data-k="${CSS.escape(key)}"]`);(e||$('#'+seite))?.focus({preventScroll:true})}
+function erhalteFokus(wurzel,bau){const a=document.activeElement,drin=a!==wurzel&&wurzel.contains(a),key=a?.dataset?.k;bau();if(drin&&!wurzel.contains(document.activeElement))fokusAuf(key)}
 const ARTEN=['Essen','Transport','Unterkunft','Einkauf','Erlebnis','Sonstiges'];
 
 let opt={eigene:'EUR',heimat:'DE',luecke:14,von:'JPY',nach:'EUR',zuletztLand:null,...lies('einstellungen',{})};
@@ -60,7 +63,9 @@ function abgleichSichern(){
 function melde(text,knopf,fn){
   const m=$('#meldung'); clearTimeout(melde.t);
   m.replaceChildren(h('div',{},h('span',{},text),knopf&&h('button',{onclick:()=>{m.replaceChildren();fn()}},knopf)));
-  melde.t=setTimeout(()=>m.replaceChildren(),knopf?8000:4500);
+  // Nicht wegnehmen, solange jemand den Knopf ansteuert
+  const weg=()=>{if(m.matches(':hover')||m.contains(document.activeElement))melde.t=setTimeout(weg,2000);else m.replaceChildren()};
+  melde.t=setTimeout(weg,knopf?8000:4500);
 }
 async function hole(url,init={},ms=15000){
   const r=await fetch(url,{...init,signal:AbortSignal.timeout(ms)}); if(!r.ok) throw Error(r.status); return r.json();
@@ -120,7 +125,7 @@ function bauUmrechnen(){
     return w[k+'H']=h('section',{class:'halt '+k},w[k+'R'],h('div',{class:'zeile'},h('button',{onclick:()=>waehleWaehrung(k)},w[k+'B'],w[k+'S']),...extra),w[k]);
   };
   w.kurs=h('p',{class:'kurs'});
-  const t=[['1'],['2'],['3'],['weg','Letzte Ziffer löschen','neben',svg('M9 6h11v12H9l-6-6zM12 9.5l5 5m0-5-5 5')],['4'],['5'],['6'],['leer','Betrag leeren','neben','C'],['7'],['8'],['9'],['00','Zwei Nullen','neben'],[',','Komma'],['0','Null','breit'],['000','Drei Nullen','neben']].map(x=>taste(...x));
+  const t=[['1'],['2'],['3'],['weg','Letzte Ziffer löschen','neben',svg('M9 6h11v12H9l-6-6zM12 9.5l5 5m0-5-5 5')],['4'],['5'],['6'],['leer','Betrag leeren','neben','C'],['7'],['8'],['9'],['00',null,'neben'],[',','Komma'],['0',null,'breit'],['000',null,'neben']].map(x=>taste(...x));
   const tausch=h('button',{class:'tausch','aria-label':'Währungen tauschen',onclick:()=>{[opt.von,opt.nach]=[opt.nach,opt.von];optSichern();dreh+=90;zeigeWerte()}},svg('M8 4v16m0 0-4-4m4 4 4-4M16 20V4m0 0-4 4m4-4 4 4'));
   w.arten=h('div',{class:'chips',role:'group','aria-label':'Kategorie, freiwillig'},ARTEN.map(a=>h('button',{'aria-pressed':'false',onclick:()=>{art=art===a?null:a;zeigeWerte()}},a)));
   w.sichern=h('button',{class:'knopf haupt sichern',onclick:kaufSpeichern},'Kauf speichern');
@@ -129,14 +134,15 @@ function bauUmrechnen(){
   document.fonts.load('700 100px Anybody').then(()=>{vergissMasse();passeAn()}).catch(()=>{});
 }
 function passeAn(){const k=innerHeight<700?.72:1;fuelle(w.von,platz,88*k);fuelle(w.nach,platz,64*k)}
-// Der obere Schein wandert in die Reisen: zeigt, wo der Kauf gelandet ist
+// Der obere Schein wandert in die Reisen: zeigt, wo der Kauf gelandet ist.
+// JavaScript statt CSS, weil Start und Ziel je nach Gerät anders liegen; bewegt nur transform und opacity.
 function einstecken(){
   const ziel=$('nav a[href="#reisen"]'); if(ruhig.matches||!w.vonH.animate) return;
   const a=w.vonH.getBoundingClientRect(), b=ziel.getBoundingClientRect(), k=w.vonH.cloneNode(true);
   k.className='halt von flug';k.setAttribute('aria-hidden','true');k.inert=true;
-  Object.assign(k.style,{left:a.left+'px',top:a.top+'px',width:a.width+'px',height:a.height+'px'});document.body.append(k);
+  Object.assign(k.style,{left:a.left+'px',top:a.top+'px',width:a.width+'px',height:a.height+'px',borderRadius:'12px'});document.body.append(k);
   const x=b.left+b.width/2-a.left-a.width/2, y=b.top+b.height/2-a.top-a.height/2;
-  k.animate([{transform:'none',borderRadius:'0'},{transform:`translate(${x*.25}px,${y*.3}px) scale(.62) rotate(-5deg)`,borderRadius:'12px',offset:.45},{transform:`translate(${x}px,${y}px) scale(.1) rotate(3deg)`,borderRadius:'12px',opacity:.9}],{duration:620,easing:'cubic-bezier(.5,0,.3,1)'}).finished.finally(()=>{k.remove();ziel.firstElementChild.animate([{transform:'scale(1)'},{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'})});
+  k.animate([{transform:'none'},{transform:`translate(${x*.25}px,${y*.3}px) scale(.62) rotate(-5deg)`,offset:.45},{transform:`translate(${x}px,${y}px) scale(.1) rotate(3deg)`,opacity:.9}],{duration:620,easing:'cubic-bezier(.5,0,.3,1)'}).finished.finally(()=>{k.remove();ziel.firstElementChild.animate([{transform:'scale(1)'},{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'})});
 }
 function tippen(t){dreh+=t==='weg'||t==='leer'?-17:17;eingabe=K.tippe(eingabe,t);schreib('eingabe',eingabe);zeigeWerte()}
 function zeigeWerte(){
@@ -147,7 +153,7 @@ function zeigeWerte(){
   for(const k of ['von','nach']){
     const c=opt[k]; w[k+'B'].textContent=c;w[k+'S'].textContent=K.waehrungName(c);
     const note=noteFuer(c,k==='von'?n:e??0), id=c+note.wert;
-    if(w[k+'C']!==id){w[k+'C']=id;bedrucke(w[k+'R'],note);const H=w[k+'H'].style;['--h1','--h2','--c'].forEach((v,i)=>H.setProperty(v,note.ton[i]??1));if(k==='von'){w.ton=note.ton;if(seite==='umrechnen')faerbe(note.ton)}}
+    if(w[k+'C']!==id){w[k+'C']=id;bedrucke(w[k+'R'],note);for(const e of k==='nach'?[w.nachH,w.kurs]:[w.vonH])['--h1','--h2','--c'].forEach((v,i)=>e.style.setProperty(v,note.ton[i]??1));if(k==='von'){w.ton=note.ton;if(seite==='umrechnen')faerbe(note.ton)}}
     w[k+'R'].style.setProperty('--dreh',(k==='von'?dreh:-dreh)+'deg');
   }
   passeAn();
@@ -172,14 +178,17 @@ function landPruefen(){
   if(c&&c!==opt.eigene){opt.von=c;opt.nach=opt.eigene}
   optSichern();
 }
+let oeffner;
 function oeffne(titel,...inhalt){
-  const d=$('#blatt'); d.className='';d.removeAttribute('style');
-  d.replaceChildren(h('div',{class:'inhalt'},h('header',{class:'kopf'},h('h2',{},titel),h('button',{class:'rund','aria-label':'Schließen',onclick:zu},svg('M6 6l12 12M18 6 6 18'))),...inhalt));
+  const d=$('#blatt'); d.className='';d.removeAttribute('style'); if(!d.open) oeffner=document.activeElement?.dataset?.k;
+  const bau=()=>d.replaceChildren(h('div',{class:'inhalt'},h('header',{class:'kopf'},h('h2',{},titel),h('button',{class:'rund','aria-label':'Schließen',onclick:zu},svg('M6 6l12 12M18 6 6 18'))),...inhalt));
+  d.open?erhalteFokus(d,bau):bau();
   if(!d.open){d.showModal();history.pushState({blatt:1},'')} d.scrollTop=0; return d;
 }
 // Zurück-Geste schließt zuerst das Blatt
 function zu(){if($('#blatt').open){$('#blatt').close();if(history.state?.blatt)history.back()}}
 addEventListener('popstate',()=>{if($('#blatt').open&&!history.state?.blatt)$('#blatt').close()});
+$('#blatt').addEventListener('close',()=>{if(document.activeElement===document.body)fokusAuf(oeffner)});
 $('#blatt').addEventListener('cancel',e=>{e.preventDefault();zu()});
 $('#blatt').addEventListener('click',e=>{if(e.target===$('#blatt'))zu()});
 
@@ -204,7 +213,7 @@ const anzahl=n=>n===1?'1\u00a0Kauf':n+'\u00a0Käufe';
 function bauReisen(){
   const g=K.gruppieren(kaeufe,opt);
   $('#reisen').replaceChildren(h('header',{class:'kopf'},h('h1',{},'Reisen'),zahnrad()),
-    g.length?h('ul',{class:'reisen'},g.map(x=>h('li',{},h('a',{href:'#reise/'+encodeURIComponent(x.id),ton:noteVon(x).ton},bedrucke(h('div',{class:'platte'}),noteVon(x),{fein:false,blaetter:3+Math.min(x.kaeufe.length,24)}),h('b',{},nameVon(x)),h('span',{class:'betrag'},K.geld(x.summeEigen,opt.eigene)),h('span',{class:'leise klein'},zeitraum(x)+', '+anzahl(x.kaeufe.length)),x.waehrung!==opt.eigene&&h('span',{class:'betrag klein leise'},K.geld(x.summe,x.waehrung))))))
+    g.length?h('ul',{class:'reisen'},g.map(x=>h('li',{},h('a',{'data-k':x.id,href:'#reise/'+encodeURIComponent(x.id),ton:noteVon(x).ton},bedrucke(h('div',{class:'platte'}),noteVon(x),{fein:false,blaetter:3+Math.min(x.kaeufe.length,24)}),h('b',{},nameVon(x)),h('span',{class:'betrag'},K.geld(x.summeEigen,opt.eigene)),h('span',{class:'leise klein'},zeitraum(x)+', '+anzahl(x.kaeufe.length)),x.waehrung!==opt.eigene&&h('span',{class:'betrag klein leise'},K.geld(x.summe,x.waehrung))))))
     :h('div',{class:'leer'},h('h2',{},'Noch keine Käufe'),h('p',{},'Rechne einen Betrag um und tippe auf „Kauf speichern“. Käufe in derselben Währung und im selben Zeitraum landen automatisch in einer Reise.'),h('a',{class:'knopf haupt',href:'#umrechnen'},'Betrag umrechnen')));
 }
 function bauReise(id){
@@ -213,26 +222,27 @@ function bauReise(id){
   const tage={};for(const k of g.kaeufe)(tage[k.tag]??=[]).push(k);
   const offen=g.kaeufe.filter(k=>k.kursOffen).length;
   faerbe(noteVon(g).ton);
-  $('#reise').replaceChildren(h('div',{},
+  $('#reise').replaceChildren(h('div',{},h('h1',{class:'unsichtbar'},nameVon(g)),
     h('div',{class:'reisekopf'},bedrucke(h('div',{class:'platte'}),noteVon(g),{blaetter:3+Math.min(g.kaeufe.length,24)}),h('header',{class:'kopf'},h('a',{class:'rund',href:'#reisen','aria-label':'Zurück zu den Reisen'},svg('M15 5l-7 7 7 7')),h('input',{class:'titel','aria-label':'Name der Reise',value:nameVon(g),maxlength:60,onchange:e=>{const n=e.target.value.trim();if(n&&n!==K.reiseName(g))namen[g.id]=n;else delete namen[g.id];schreib('namen',namen);abgleichSichern();e.target.value=nameVon(g)}})),
     h('p',{class:'summe'},K.geld(g.summeEigen,opt.eigene)),
     h('p',{class:'leise'},(g.waehrung!==opt.eigene?K.geld(g.summe,g.waehrung)+', ':'')+(g.daheim||g.tage===1?'':'im Schnitt '+K.geld(g.summeEigen/g.tage,opt.eigene)+' pro Tag, ')+zeitraum(g))),
     offen>0&&h('p',{class:'klein leise'},`${anzahl(offen)} noch mit vorläufigem Kurs. Der Kurs vom Kauftag wird online automatisch nachgetragen.`),
     h('ul',{class:'arten'},Object.entries(summen).sort((a,b)=>b[1]-a[1]).map(([a,s])=>h('li',{},h('span',{},a),h('span',{class:'betrag'},K.geld(s,opt.eigene)),h('i',{style:`--teil:${s/g.summeEigen*100}%`})))),
-    h('ol',{class:'tage'},Object.keys(tage).sort().reverse().map(t=>h('li',{},h('div',{class:'tag'},h('span',{},tagText(t,{weekday:'short',day:'numeric',month:'long'})),h('span',{class:'betrag'},K.geld(tage[t].reduce((s,k)=>s+k.eigen,0),opt.eigene))),tage[t].sort((a,b)=>b.zeit-a.zeit).map(k=>h('button',{class:'kauf',onclick:()=>bearbeite(k)},h('span',{},k.notiz||k.kategorie||'Kauf',k.notiz&&k.kategorie&&h('small',{},k.kategorie)),h('span',{class:'betrag'},K.geld(k.betrag,k.waehrung),k.waehrung!==opt.eigene&&h('small',{},K.geld(k.eigen,opt.eigene)))))))),
+    h('ol',{class:'tage'},Object.keys(tage).sort().reverse().map(t=>h('li',{},h('div',{class:'tag'},h('span',{},tagText(t,{weekday:'short',day:'numeric',month:'long'})),h('span',{class:'betrag'},K.geld(tage[t].reduce((s,k)=>s+k.eigen,0),opt.eigene))),tage[t].sort((a,b)=>b.zeit-a.zeit).map(k=>h('button',{class:'kauf','data-k':k.id,onclick:()=>bearbeite(k)},h('span',{},k.notiz||k.kategorie||'Kauf',k.notiz&&k.kategorie&&h('small',{},k.kategorie)),h('span',{class:'betrag'},K.geld(k.betrag,k.waehrung),k.waehrung!==opt.eigene&&h('small',{},K.geld(k.eigen,opt.eigene)))))))),
     h('button',{class:'knopf',onclick:()=>teile(`${nameVon(g)}.csv`,'text/csv',K.csv(g.kaeufe,()=>nameVon(g)))},'Als Tabelle exportieren')));
 }
 function waehrungsFeld(wert){return h('select',{class:'feld'},K.sucheWaehrung('').map(x=>h('option',{value:x.code,selected:x.code===wert},`${x.code} ${x.name}`)))}
 function bearbeite(k){
   const b=h('input',{class:'feld',inputmode:'decimal',value:String(k.betrag).replace('.',',')}),c=waehrungsFeld(k.waehrung),t=h('input',{class:'feld',type:'date',value:k.tag,max:K.tagKey(Date.now())}),a=h('select',{class:'feld'},['',...ARTEN].map(x=>h('option',{value:x,selected:x===(k.kategorie||'')},x||'Ohne Kategorie'))),n=h('input',{class:'feld',value:k.notiz||'',maxlength:120,placeholder:'z. B. Ramen in Shibuya'});
-  const fehler=h('p',{class:'gefahr',role:'alert'});
-  oeffne('Kauf bearbeiten',h('div',{class:'zwei'},h('label',{},'Betrag',b),h('label',{},'Währung',c)),h('div',{class:'zwei'},h('label',{},'Datum',t),h('label',{},'Kategorie',a)),h('label',{},'Notiz',n),fehler,h('button',{class:'knopf haupt',onclick:()=>{
-    const x=K.zahl(b.value); if(!(x>0)){fehler.textContent='Gib einen Betrag größer als 0 ein.';b.focus();return} if(!t.value){fehler.textContent='Wähle ein Datum.';t.focus();return}
+  const pruefe=()=>{sichern.disabled=!(K.zahl(b.value)>0&&t.value)};b.oninput=t.oninput=pruefe;
+  const sichern=h('button',{class:'knopf haupt',onclick:()=>{
+    const x=K.zahl(b.value); if(!(x>0)||!t.value) return;
     const neu=x!==k.betrag||c.value!==k.waehrung||t.value!==k.tag, nurBetrag=c.value===k.waehrung&&t.value===k.tag;
     if(nurBetrag&&k.betrag>0) k.eigen*=x/k.betrag;
     Object.assign(k,{betrag:x,waehrung:c.value,tag:t.value,kategorie:a.value||null,notiz:n.value.trim()||null}); if(neu&&!nurBetrag) bewerte(k);
     kaeufeSichern();zu();melde('Änderung gespeichert');zeigeNachBlatt(k);aktualisiereKurse();
-  }},'Änderung speichern'),h('button',{class:'knopf gefahr',onclick:()=>{kaeufe=kaeufe.filter(x=>x!==k);kaeufeSichern();zu();zeigeNachBlatt(k);melde('Kauf gelöscht','Rückgängig',()=>{kaeufe.push(k);kaeufeSichern();zeige()})}},'Kauf löschen'));
+  }},'Änderung speichern');
+  oeffne('Kauf bearbeiten',h('div',{class:'zwei'},h('label',{},'Betrag',b),h('label',{},'Währung',c)),h('div',{class:'zwei'},h('label',{},'Datum',t),h('label',{},'Kategorie',a)),h('label',{},'Notiz',n),sichern,h('button',{class:'knopf gefahr',onclick:()=>{kaeufe=kaeufe.filter(x=>x!==k);kaeufeSichern();zu();zeigeNachBlatt(k);melde('Kauf gelöscht','Rückgängig',()=>{kaeufe.push(k);kaeufeSichern();zeige()})}},'Kauf löschen'));
 }
 function zeigeNachBlatt(k){ // Kauf kann in eine andere Reise gewandert sein
   const id=decodeURIComponent(location.hash.split('/')[1]||'');
@@ -301,12 +311,12 @@ function einstellungen(){
 
 /* ---------- Vegan essen ---------- */
 let ort=null, treffer=[], filter='alle', karte, pins, status='', sucht=0, abruf=0, essenBereit=false, radius=0, stand=null;
-let teile_={};
+let teile_={}, laedt=false;
 const RADIEN=[1500,5000,20000];
 const meter=m=>m<950?Math.round(m/10)*10+' m':(m/1000).toLocaleString('de-DE',{maximumFractionDigits:m<9500?1:0})+' km';
 function bauEssen(){
   const q=h('input',{type:'search',placeholder:'Stadt oder Adresse','aria-label':'Ort suchen',enterkeyhint:'search'});
-  teile_={status:h('p',{class:'leise',role:'status'}),liste:h('ul',{class:'orte'}),filter:h('div',{class:'chips',role:'group','aria-label':'Filter'}),hilfen:h('div',{class:'chips links'}),text:h('span'),vorzeigen:null,karte:h('div',{id:'karte','aria-label':'Karte'})};
+  teile_={status:h('p',{class:'leise',role:'status'}),liste:h('ul',{class:'orte'}),filter:h('div',{class:'chips',role:'group','aria-label':'Filter'}),hilfen:h('div',{class:'chips links'}),text:h('span'),vorzeigen:null,karte:h('div',{id:'karte',role:'region','aria-label':'Karte'})};
   teile_.vorzeigen=h('button',{class:'passkarte',onclick:()=>zeigeKarte()},h('div',{class:'platte'},zeichne('vegan')),teile_.text);
   $('#essen').append(h('header',{class:'kopf'},h('h1',{},'Vegan essen'),h('button',{class:'rund','aria-label':'Meinen Standort verwenden',onclick:()=>standort()},svg('M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8M12 2v4m0 12v4M2 12h4m12 0h4'))),
     h('form',{class:'suche',onsubmit:e=>{e.preventDefault();q.blur();sucheOrt(q.value)}},q,h('button',{class:'knopf'},'Suchen')),teile_.karte,teile_.vorzeigen,teile_.hilfen,teile_.filter,teile_.status,teile_.liste);
@@ -317,17 +327,17 @@ function bauEssen(){
   zeigeOrte(); standort();
 }
 function standort(){
-  status='Dein Standort wird gesucht.';zeigeOrte(); const n=++sucht;
-  const fehl=()=>{if(n!==sucht)return;const l=lies('ort',null);if(l){setzeOrt(l);melde('Standort nicht verfügbar. Gezeigt wird der letzte Ort.')}else{status='Standort nicht verfügbar. Erlaube den Zugriff in den App-Einstellungen oder suche oben nach einem Ort.';zeigeOrte()}};
+  status='Dein Standort wird gesucht.';laedt=true;zeigeOrte(); const n=++sucht;
+  const fehl=()=>{if(n!==sucht)return;const l=lies('ort',null);if(l){setzeOrt(l);melde('Standort nicht verfügbar. Gezeigt wird der letzte Ort.')}else{laedt=false;status='Standort nicht verfügbar. Erlaube den Zugriff in den App-Einstellungen oder suche oben nach einem Ort.';zeigeOrte()}};
   if(!navigator.geolocation) return fehl();
   navigator.geolocation.getCurrentPosition(p=>{if(n===sucht)setzeOrt({lat:p.coords.latitude,lon:p.coords.longitude,land:zone(),ich:true})},fehl,{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 }
 async function sucheOrt(text){
-  if(!text.trim()) return standort(); const n=++sucht; status=`„${text.trim()}“ wird gesucht.`;zeigeOrte();
+  if(!text.trim()) return standort(); const n=++sucht; status=`„${text.trim()}“ wird gesucht.`;laedt=true;zeigeOrte();
   try{const j=await hole('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=de&q='+encodeURIComponent(text.trim()));
-    if(n!==sucht) return; if(!j[0]){status='Ort nicht gefunden. Prüfe die Schreibweise oder ergänze das Land.';zeigeOrte();return}
+    if(n!==sucht) return; if(!j[0]){laedt=false;status='Ort nicht gefunden. Prüfe die Schreibweise oder ergänze das Land.';zeigeOrte();return}
     setzeOrt({lat:+j[0].lat,lon:+j[0].lon,land:j[0].address?.country_code?.toUpperCase()||null,name:j[0].name||text.trim()});
-  }catch{if(n===sucht){status=navigator.onLine?'Die Ortssuche antwortet gerade nicht. Versuche es gleich noch einmal.':'Offline. Die Ortssuche braucht Internet.';zeigeOrte()}}
+  }catch{if(n===sucht){laedt=false;status=navigator.onLine?'Die Ortssuche antwortet gerade nicht. Versuche es gleich noch einmal.':'Offline. Die Ortssuche braucht Internet.';zeigeOrte()}}
 }
 function setzeOrt(o){ort=o;schreib('ort',o);treffer=[];stand=null;radius=0;karte.setView([o.lat,o.lon],15);ladeOrte(0)}
 // Die freien Server sind unterschiedlich ausgelastet: nach 4 s ohne Antwort (oder sofort bei Fehler)
@@ -353,10 +363,10 @@ async function ladeOrte(stufe){
   const passend=cache.filter(c=>K.abstand(c,o)<Math.max(400,c.radius*.25)).sort((a,b)=>b.zeit-a.zeit);
   const nimm=(c)=>{treffer=c.liste.map(x=>({...x,abstand:K.abstand(o,x)})).sort((a,b)=>a.abstand-b.abstand);radius=c.radius;stand=c.zeit};
   const frisch=passend.find(c=>Date.now()-c.zeit<K.TAG&&c.radius>=RADIEN[stufe]);
-  if(frisch){nimm(frisch);status='';zeigeOrte(true);return}
+  if(frisch){laedt=false;nimm(frisch);status='';zeigeOrte(true);return}
   if(passend[0]&&!treffer.length){nimm(passend[0]);zeigeOrte(true)}
   for(let i=stufe;i<RADIEN.length;i++){
-    status=`Umkreis ${meter(RADIEN[i])} wird durchsucht.`;zeigeOrte(); let j=null;
+    laedt=true;status=`Umkreis ${meter(RADIEN[i])} wird durchsucht.`;zeigeOrte(); let j=null;
     // Lehnen alle Server ab (meist kurz überlastet), von selbst noch zweimal versuchen
     for(const warte of [0,6000,12000]){
       if(!navigator.onLine||n!==abruf) break;
@@ -364,8 +374,8 @@ async function ladeOrte(stufe){
       j=await fragOverpass(K.overpassAbfrage(o,RADIEN[i])); if(j) break;
     }
     if(n!==abruf) return;
-    if(!j){erneut=true;status=treffer.length?`${navigator.onLine?'Suche antwortet gerade nicht':'Offline'}. Gespeicherter Stand.`:navigator.onLine?'Die Restaurantsuche antwortet gerade nicht. Nutze so lange Google Maps oder HappyCow.':'Offline und für diesen Ort ist noch nichts gespeichert. Öffne die Suche einmal mit Internet, danach geht es auch ohne.';zeigeOrte();return}
-    treffer=K.orte(j,o);radius=RADIEN[i];stand=Date.now();
+    if(!j){erneut=true;laedt=false;status=treffer.length?`${navigator.onLine?'Suche antwortet gerade nicht':'Offline'}. Gespeicherter Stand.`:navigator.onLine?'Die Restaurantsuche antwortet gerade nicht. Nutze so lange Google Maps oder HappyCow.':'Offline und für diesen Ort ist noch nichts gespeichert. Öffne die Suche einmal mit Internet, danach geht es auch ohne.';zeigeOrte();return}
+    laedt=false;treffer=K.orte(j,o);radius=RADIEN[i];stand=Date.now();
     let c=[{lat:o.lat,lon:o.lon,radius,zeit:stand,liste:treffer},...cache.filter(c=>K.abstand(c,o)>300)].slice(0,8); while(c.length&&!schreib('orte',c)) c=c.slice(0,-1);
     status='';zeigeOrte(true);
     if(treffer.filter(t=>t.stufe!=='fragen').length>=8) return;
@@ -380,7 +390,8 @@ function zeigeOrte(zoom){
   const T=teile_; if(!T.liste) return;
   let liste=treffer; if(filter==='gemerkt'){const da=new Set(treffer.map(t=>t.id));liste=[...treffer,...Object.values(merk).filter(m=>m.ort&&!da.has(m.ort.id)).map(m=>({...m.ort,abstand:ort?K.abstand(ort,m.ort):null}))]}
   liste=liste.filter(FILTER[filter][1]);
-  T.filter.replaceChildren(...Object.entries(FILTER).map(([k,[n]])=>h('button',{'aria-pressed':String(k===filter),onclick:e=>{const x=T.filter.scrollLeft;filter=k;zeigeOrte(true);T.filter.scrollLeft=x}},n)));
+  if(!T.filter.firstChild) T.filter.append(...Object.entries(FILTER).map(([k,[n]])=>h('button',{'data-f':k,onclick:()=>{filter=k;zeigeOrte(true)}},n)));
+  for(const b of T.filter.children) b.setAttribute('aria-pressed',String(b.dataset.f===filter));
   T.status.textContent=status||(ort?(liste.length?`${liste.length} Treffer`:'Keine Treffer')+` im Umkreis von ${meter(radius)}${ort.name?' um '+ort.name:''}.`+(stand&&Date.now()-stand>K.TAG?` Stand ${new Date(stand).toLocaleDateString('de-DE')}.`:''):'');
   const sp=SPRACHEN[spracheFuer(ort?.land||zone())];
   T.text.textContent=`Vegan-Karte auf ${sp[0]} zeigen`;
@@ -388,9 +399,13 @@ function zeigeOrte(zoom){
     ...(ort?[extern('Google Maps',`https://www.google.com/maps/search/${encodeURIComponent(sp[3])}/@${ort.lat},${ort.lon},15z`),extern('HappyCow',`https://www.happycow.net/searchmap?lat=${ort.lat}&lng=${ort.lon}`)]:[]),
     extern('Speisekarte übersetzen','https://translate.google.com/?sl=auto&tl=de&op=images'),
     ort&&radius&&radius<20000&&!status?h('button',{class:'knopf',onclick:()=>ladeOrte(RADIEN.indexOf(radius)+1)},'Weiter weg suchen'):'');
-  T.liste.replaceChildren(...liste.slice(0,150).map(t=>{const o=offen(t);return h('li',{},h('button',{class:'ort',onclick:()=>zeigeOrt(t)},h('span',{class:'punkt '+t.stufe,'aria-hidden':'true'}),h('span',{},h('b',{},t.haupt),t.neben&&h('small',{},t.neben),h('small',{},t.stufeText+(merk[t.id]?.probiert?', probiert':'')),o&&h('small',{class:o.auf?'offen':''},o.text)),h('span',{class:'leise'},t.abstand==null?'':meter(t.abstand))))}));
+  // Beim Suchen stehen Platzhalter in Form der späteren Einträge
+  const geist=laedt&&!liste.length&&filter!=='gemerkt'; T.liste.setAttribute('aria-busy',String(laedt));
+  if(geist){if(!T.liste.querySelector('.geist'))T.liste.replaceChildren(...[70,52,63,45,58].map(b=>h('li',{class:'ort geist','aria-hidden':'true'},h('span',{class:'punkt'}),h('span',{},h('i',{style:`width:${b}%`}),h('i',{style:`width:${b*.6}%`}),h('i',{style:'width:30%'})))))}
+  else erhalteFokus(T.liste,()=>T.liste.replaceChildren(...liste.slice(0,150).map(t=>{const o=offen(t);return h('li',{},h('button',{class:'ort','data-k':t.id,onclick:()=>zeigeOrt(t)},h('span',{class:'punkt '+t.stufe,'aria-hidden':'true'}),h('span',{},h('b',{},t.haupt),t.neben&&h('small',{},t.neben),h('small',{},t.stufeText+(merk[t.id]?.probiert?', probiert':'')),o&&h('small',{class:o.auf?'offen':''},o.text)),h('span',{class:'leise'},t.abstand==null?'':meter(t.abstand))))})));
   pins.clearLayers();
-  for(const t of liste) L.marker([t.lat,t.lon],{icon:L.divIcon({className:'pin '+t.stufe,iconSize:[20,20]}),title:t.haupt,alt:t.haupt}).on('click',()=>zeigeOrt(t)).addTo(pins);
+  // Ohne Tastatur-Halt: dieselben Orte stehen in der Liste darunter
+  for(const t of liste) L.marker([t.lat,t.lon],{keyboard:false,icon:L.divIcon({className:'pin '+t.stufe,iconSize:[24,24]}),title:t.haupt,alt:t.haupt}).on('click',()=>zeigeOrt(t)).addTo(pins);
   if(ort){L.marker([ort.lat,ort.lon],{icon:L.divIcon({className:'ich',iconSize:[18,18]}),interactive:false,keyboard:false}).addTo(pins);
     if(zoom&&liste.length&&!T.karte.closest('[hidden]')) karte.fitBounds(L.latLngBounds([[ort.lat,ort.lon],...liste.slice(0,12).map(t=>[t.lat,t.lon])]),{padding:[25,25],maxZoom:16,animate:false})}
 }
@@ -400,7 +415,7 @@ function zeigeOrt(t){
     extern('Route starten',`https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lon}`,'haupt'),
     h('div',{class:'zwei'},extern('Fotos, Bewertungen',`https://www.google.com/maps/search/${encodeURIComponent(t.neben||t.haupt)}/@${t.lat},${t.lon},18z`),h('button',{class:'knopf',onclick:()=>zeigeKarte()},'Vegan-Karte zeigen'),
       t.web&&extern('Website auf Deutsch','https://translate.google.com/translate?sl=auto&tl=de&u='+encodeURIComponent(t.web)),t.tel&&h('a',{class:'knopf',href:'tel:'+t.tel.replace(/[^+\d]/g,'')},'Anrufen'),
-      h('button',{class:'knopf','aria-pressed':String(!!m.gemerkt),onclick:()=>um('gemerkt')},m.gemerkt?'Nicht mehr merken':'Merken'),h('button',{class:'knopf','aria-pressed':String(!!m.probiert),onclick:()=>um('probiert')},m.probiert?'Doch nicht probiert':'Probiert')),
+      h('button',{class:'knopf','data-k':'gemerkt',onclick:()=>um('gemerkt')},m.gemerkt?'Nicht mehr merken':'Merken'),h('button',{class:'knopf','data-k':'probiert',onclick:()=>um('probiert')},m.probiert?'Doch nicht probiert':'Probiert')),
     h('button',{class:'knopf',onclick:()=>{art='Essen';notiz=t.haupt.slice(0,40);const c=LAND_WAEHRUNG[zone()];if(c&&c!==opt.eigene){opt.von=c;opt.nach=opt.eigene;optSichern()}zu();setTimeout(()=>{location.hash='#umrechnen'},60)}},'Kauf hier erfassen'));
 }
 function zeigeKarte(s=spracheFuer(ort?.land||zone())){
@@ -420,7 +435,7 @@ function zeige(){
   seite=ziel;zeige.key=key(ziel);
   for(const a of document.querySelectorAll('nav a')) a.hash==='#'+(ziel==='reise'?'reisen':ziel)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   faerbe(ziel==='essen'?BLATT:w.ton??noteFuer(opt.von,K.zahl(eingabe||'0')).ton);
-  if(ziel==='umrechnen') zeigeWerte(); if(ziel==='reisen') bauReisen(); if(ziel==='reise') bauReise(decodeURIComponent(id||''));
+  if(ziel==='umrechnen') zeigeWerte(); if(ziel==='reisen') erhalteFokus($('#reisen'),bauReisen); if(ziel==='reise') erhalteFokus($('#reise'),()=>bauReise(decodeURIComponent(id||'')));
   if(ziel==='essen'){if(!essenBereit){essenBereit=true;bauEssen()}else karte.invalidateSize()}
   $('#'+ziel).scrollTop=rollen[zeige.key]||0;
 }

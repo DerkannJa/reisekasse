@@ -8,10 +8,11 @@ export function umrechnen(betrag,von,nach,kurse){
   if(!(kurse[von]>0)||!(kurse[nach]>0)) return null;
   return von===nach?betrag:betrag/kurse[von]*kurse[nach];
 }
+const formate={}; // Formatierer sind teuer im Anlegen, deshalb je Währung nur einer
 export function stellen(code){try{return new Intl.NumberFormat('de',{style:'currency',currency:code}).resolvedOptions().maximumFractionDigits}catch{return 2}}
 export function geld(n,code){
   const d=stellen(code), klein=n!==0&&Math.abs(n)<0.5*10**-d;
-  return new Intl.NumberFormat('de-DE',{style:'currency',currency:code,...(klein?{maximumSignificantDigits:2}:{})}).format(n);
+  return (formate[code+!!klein]??=new Intl.NumberFormat('de-DE',{style:'currency',currency:code,...(klein?{maximumSignificantDigits:2}:{})})).format(n);
 }
 export function kursText(n){return new Intl.NumberFormat('de-DE',{maximumSignificantDigits:n>=1000?6:5}).format(n)}
 export function tippe(s,t){
