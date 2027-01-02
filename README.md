@@ -4,6 +4,7 @@ Web-App (PWA) ohne Server und ohne Build: Währungen umrechnen, Käufe speichern
 
 - `js/kern.js`: Logik (Umrechnung, Reisen bilden, vegane Einstufung). `js/app.js`: Oberfläche. `js/karte.js`: Vegan-Karte in 20 Sprachen.
 - `js/daten.js`: erzeugt mit `tools/daten.mjs` (154 Währungen, Zeitzone zu Land, Startkurse für den ersten Offline-Start).
+- **Gestaltung:** `js/muster.js` berechnet je Währung eine Guilloche (Linienrosette wie auf Geldscheinen) und zwei Druckfarben, `stil.css` leitet daraus alle Farben ab. Reisen: je mehr Käufe, desto dichter die Rosette. Dunkel = Schein unter UV-Licht. Beträge füllen über die variable Breite der Schrift Anybody ihre Zeile.
 - **Reisen:** gleiche Währung, höchstens 14 Tage Pause (einstellbar). Euro im Ausland je Land, daheim je Monat.
 - **Land** kommt aus der Zeitzone des Handys, ohne Standortfreigabe.
 - **Kurse:** currency-api (täglich), ersatzweise ExchangeRate-API. Offline erfasste oder umdatierte Käufe bekommen den Kurs ihres Kauftags nachgetragen.
@@ -13,6 +14,6 @@ Web-App (PWA) ohne Server und ohne Build: Währungen umrechnen, Käufe speichern
 
 ## Ändern und veröffentlichen
     node tools/version.mjs        # Pflicht, sonst aktualisieren sich installierte Apps nicht
-    node --test tests/kern.test.mjs tests/abgleich.test.mjs
+    node --test tests/kern.test.mjs tests/abgleich.test.mjs tests/muster.test.mjs
     NODE_PATH=$(npm root -g) node tests/oberflaeche.mjs
 Veröffentlichen heißt: diesen Ordner per HTTPS ausliefern (z. B. GitHub Pages).

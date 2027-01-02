@@ -7,19 +7,20 @@ const url=`http://localhost:${srv.address().port}/`;const b=await chromium.launc
 const {START_KURSE}=await import('../js/daten.js');const fehler=[];
 const E=(id,lat,lon,tags)=>({type:'node',id,lat,lon,tags});
 const osm={elements:[E(1,35.6601,139.7005,{name:'菜食キッチン','name:en':'Saishoku Kitchen','diet:vegan':'only',opening_hours:'24/7',website:'https://example.com',cuisine:'japanese'}),E(2,35.6622,139.703,{name:'麺屋みどり','name:en':'Menya Midori','diet:vegan':'yes',cuisine:'ramen',opening_hours:'Mo-Su 11:00-22:00'}),E(3,35.658,139.698,{name:'Curry House Asha',cuisine:'indian'}),E(4,35.664,139.699,{name:'<img src=x onerror=alert(1)>','diet:vegan':'limited'})]};
+let ablehnen=0;
 async function neu(o={}){const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,locale:'de-DE',timezoneId:'Asia/Tokyo',geolocation:{latitude:35.6595,longitude:139.7005},permissions:['geolocation'],serviceWorkers:'block',...o});
   await c.route(u=>u.hostname!=='localhost',r=>{const u=r.request().url();
     if(u.includes('currency-api')){const t=u.match(/@(\d{4}-\d\d-\d\d)/)?.[1];return r.fulfill({json:{date:t||new Date().toISOString().slice(0,10),eur:Object.fromEntries(Object.entries({...START_KURSE.kurse,JPY:t?100:160}).map(([k,v])=>[k.toLowerCase(),v]))},headers:{'access-control-allow-origin':'*'}})}
-    if(u.includes('/interpreter'))return r.fulfill({json:osm,headers:{'access-control-allow-origin':'*'}});
+    if(u.includes('/interpreter')&&ablehnen-->0)return r.fulfill({status:504,headers:{'access-control-allow-origin':'*'}});if(u.includes('/interpreter'))return r.fulfill({json:osm,headers:{'access-control-allow-origin':'*'}});
     if(u.includes('nominatim'))return r.fulfill({json:[{lat:'13.75',lon:'100.5',name:'Bangkok',address:{country_code:'th'}}],headers:{'access-control-allow-origin':'*'}});
     return r.abort()});
-  const p=await c.newPage();p.on('pageerror',e=>fehler.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED/.test(m.text()))fehler.push(m.text())});p.on('dialog',d=>{fehler.push('Dialog');d.dismiss()});await p.goto(url);return p}
+  const p=await c.newPage();p.setDefaultTimeout(6000);p.on('pageerror',e=>fehler.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED|status of 504/.test(m.text()))fehler.push(m.text())});p.on('dialog',d=>{fehler.push('Dialog');d.dismiss()});await p.goto(url);return p}
 const bild=(p,n)=>bilder&&p.screenshot({path:`${bilder}/${n}.png`});
 const tip=async(p,s)=>{for(const t of s)await p.locator('.tasten button',{hasText:new RegExp(`^${t}$`)}).click()};
 const p=await neu();
 assert.equal(await p.locator('.halt b').first().textContent(),'JPY');await p.waitForTimeout(300);
 await tip(p,'1600');assert.match(await p.locator('.halt output').nth(1).textContent(),/^10,00/);
-await p.getByRole('button',{name:'Essen',exact:true}).click();await bild(p,'1-umrechnen');
+await p.getByRole('button',{name:'Essen',exact:true}).click();await bild(p,'1-umrechnen');assert.ok(await p.evaluate(()=>{const e=document.querySelector('.halt.von'),o=e.querySelector('output');const r=document.createRange();r.selectNodeContents(o);const b=r.getBoundingClientRect();return b.right<=innerWidth-12&&b.width>innerWidth*.6&&document.body.scrollLeft===0}),'Betrag füllt die Zeile nicht');
 await p.getByRole('button',{name:'Kauf speichern'}).click();assert.match(await p.locator('#meldung').textContent(),/gespeichert in „Japan“/);
 await p.getByRole('button',{name:'Rückgängig'}).click();assert.equal(await p.evaluate(()=>JSON.parse(localStorage['rk-kaeufe']).length),0);
 await p.getByRole('button',{name:'Kauf speichern'}).click();
@@ -46,7 +47,9 @@ await p.locator('.halt button').first().click();await p.getByLabel('Land oder W�
 await p.getByRole('button',{name:'Einstellungen'}).click();await bild(p,'8-einstellungen');await p.getByLabel('Eigene Währung').selectOption('CHF');await p.getByRole('button',{name:'Schließen'}).click();
 await p.getByRole('link',{name:'Reisen'}).click();await p.locator('.reisen li').first().waitFor();assert.match(await p.locator('.reisen .betrag').first().textContent(),/CHF/);
 // Klein, dunkel; nichts ragt seitlich heraus
-const q=await neu({viewport:{width:360,height:640},colorScheme:'dark'});await tip(q,'98765');for(const s of ['umrechnen','reisen','essen']){await q.evaluate(s=>location.hash=s,s);await q.waitForTimeout(700);assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.seite:not([hidden])')].every(x=>x.scrollWidth<=x.clientWidth)),s+' zu breit');await bild(q,'klein-'+s)}
+const q=await neu({viewport:{width:360,height:640},colorScheme:'dark'});await tip(q,'98765');for(const t of ['4321','000'])await tip(q,t==='000'?['000']:t);assert.ok(await q.evaluate(()=>[...document.querySelectorAll('.halt output')].every(o=>{const r=document.createRange();r.selectNodeContents(o);return r.getBoundingClientRect().right<=innerWidth-8})),'langer Betrag ragt heraus');for(const s of ['umrechnen','reisen','essen']){await q.evaluate(s=>location.hash=s,s);await q.waitForTimeout(700);assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.seite:not([hidden])')].every(x=>x.scrollWidth<=x.clientWidth)),s+' zu breit');await bild(q,'klein-'+s)}
+// Alle drei Server lehnen einmal ab: die App versucht es von selbst noch einmal
+ablehnen=3;const a=await neu();await a.evaluate(()=>location.hash='essen');await a.getByText('sind ausgelastet').waitFor();await a.locator('.ort').first().waitFor({timeout:9000});
 // Offline-Start über den Service Worker
 const c=await b.newContext({serviceWorkers:'allow',locale:'de-DE',timezoneId:'Europe/Berlin'});const o=await c.newPage();await o.goto(url);await o.evaluate(()=>navigator.serviceWorker.ready);await o.waitForTimeout(800);srv.closeAllConnections();await c.setOffline(true);await o.reload();assert.equal(await o.getByRole('button',{name:'Kauf speichern'}).count(),1);assert.match(await o.locator('.halt output').nth(1).textContent(),/€/);
 await b.close();srv.close();assert.deepEqual(fehler,[]);console.log('Oberfläche: alles in Ordnung');

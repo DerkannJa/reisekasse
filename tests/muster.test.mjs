@@ -1,0 +1,4 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import {rosette,farben,breite} from '../js/muster.js'; import {CODES} from '../js/kern.js';
+test('jede Währung hat eine eigene, stabile Rosette ohne Rechenfehler',()=>{const s=new Set();for(const c of CODES){const r=rosette(c,{fein:false});assert.ok(!/NaN|Infinity/.test(r.aussen+r.innen));assert.deepEqual(rosette(c,{fein:false}),r);s.add(r.aussen+r.innen);for(const f of farben(c))assert.ok(f>=0&&f<360,c)}assert.equal(s.size,CODES.length)});
+test('Schriftbreite füllt die Zeile',()=>{const m=Array(6).fill([.3,.6,.9]);assert.deepEqual(breite(m,999,100),{stretch:150,groesse:100});assert.deepEqual(breite(m,360,100),{stretch:100,groesse:100});assert.equal(breite(m,450,100).stretch,125);assert.deepEqual(breite(m,90,100),{stretch:50,groesse:50})});
